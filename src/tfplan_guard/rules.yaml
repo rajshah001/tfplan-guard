@@ -1,0 +1,210 @@
+# Bundled security guardrail rules for tfplan-guard.
+# Each rule pairs declarative metadata with a Python predicate in predicates.py.
+
+rules:
+  - id: TFPG-S3-001
+    name: S3PublicAccessBlock
+    title: S3 bucket missing public access block
+    severity: high
+    resource_types:
+      - aws_s3_bucket
+      - aws_s3_bucket_public_access_block
+    attribute_path: public_access_block
+    predicate: s3_public_access_block
+    remediation: >-
+      Attach an aws_s3_bucket_public_access_block resource for this bucket with
+      block_public_acls = true, block_public_policy = true,
+      ignore_public_acls = true, and restrict_public_buckets = true.
+
+  - id: TFPG-S3-002
+    name: S3PublicAcl
+    title: S3 bucket configured with a public ACL
+    severity: high
+    resource_types:
+      - aws_s3_bucket
+      - aws_s3_bucket_acl
+    attribute_path: acl
+    predicate: s3_public_acl
+    remediation: >-
+      Set acl = "private" (or disable ACLs with BucketOwnerEnforced ownership
+      controls) and remove any AllUsers or AuthenticatedUsers grants.
+
+  - id: TFPG-S3-003
+    name: S3PublicPolicy
+    title: S3 bucket policy allows public access
+    severity: critical
+    resource_types:
+      - aws_s3_bucket
+      - aws_s3_bucket_policy
+    attribute_path: policy
+    predicate: s3_public_policy
+    remediation: >-
+      Remove Effect = "Allow" statements with wildcard Principal "*" or restrict
+      access to explicit AWS accounts, principals, or VPC/Org conditions.
+
+  - id: TFPG-S3-004
+    name: S3EncryptionAtRest
+    title: S3 bucket missing server-side encryption configuration
+    severity: high
+    resource_types:
+      - aws_s3_bucket
+      - aws_s3_bucket_server_side_encryption_configuration
+    attribute_path: server_side_encryption_configuration
+    predicate: s3_encryption
+    remediation: >-
+      Configure an aws_s3_bucket_server_side_encryption_configuration resource
+      with sse_algorithm = "aws:kms" (recommended) or "AES256".
+
+  - id: TFPG-NET-001
+    name: SecurityGroupPublicIngress
+    title: Security group allows public ingress on non-allowlisted port
+    severity: high
+    resource_types:
+      - aws_security_group
+      - aws_security_group_rule
+      - aws_vpc_security_group_ingress_rule
+    attribute_path: ingress.cidr_blocks
+    predicate: security_group_public_ingress
+    params:
+      allowed_ports: [80, 443]
+    remediation: >-
+      Restrict ingress CIDR blocks from 0.0.0.0/0 or ::/0 to specific trusted
+      ranges or limit public exposure to allowlisted ports only.
+
+  - id: TFPG-EC2-001
+    name: Ec2Imdsv2Required
+    title: EC2 instance does not enforce IMDSv2
+    severity: high
+    resource_types:
+      - aws_instance
+    attribute_path: metadata_options.http_tokens
+    predicate: ec2_imdsv2
+    remediation: >-
+      Add metadata_options { http_endpoint = "enabled" http_tokens = "required" }
+      to the aws_instance resource (or disable IMDS with http_endpoint = "disabled").
+
+  - id: TFPG-EBS-001
+    name: EbsVolumeEncrypted
+    title: EBS volume is not encrypted at rest
+    severity: high
+    resource_types:
+      - aws_ebs_volume
+    attribute_path: encrypted
+    predicate: ebs_encrypted
+    remediation: >-
+      Set encrypted = true (and optionally specify a customer-managed kms_key_id)
+      on the aws_ebs_volume resource.
+
+  - id: TFPG-RDS-001
+    name: RdsStorageEncrypted
+    title: RDS instance or Aurora cluster storage is not encrypted
+    severity: high
+    resource_types:
+      - aws_db_instance
+      - aws_rds_cluster
+    attribute_path: storage_encrypted
+    predicate: rds_encrypted
+    remediation: >-
+      Set storage_encrypted = true (and optionally configure kms_key_id) on the
+      aws_db_instance or aws_rds_cluster resource.
+
+  - id: TFPG-CACHE-001
+    name: ElastiCacheAtRestEncryption
+    title: ElastiCache replication group is not encrypted at rest
+    severity: high
+    resource_types:
+      - aws_elasticache_replication_group
+    attribute_path: at_rest_encryption_enabled
+    predicate: elasticache_encrypted
+    remediation: >-
+      Set at_rest_encryption_enabled = true on the
+      aws_elasticache_replication_group resource.
+
+  - id: TFPG-DDB-001
+    name: DynamoDbServerSideEncryption
+    title: DynamoDB table does not enable server-side encryption
+    severity: medium
+    resource_types:
+      - aws_dynamodb_table
+    attribute_path: server_side_encryption.enabled
+    predicate: dynamodb_encrypted
+    remediation: >-
+      Add server_side_encryption { enabled = true } (optionally with kms_key_arn)
+      to the aws_dynamodb_table resource.
+
+  - id: TFPG-EFS-001
+    name: EfsEncryptionAtRest
+    title: EFS file system or mount target is not encrypted
+    severity: high
+    resource_types:
+      - aws_efs_file_system
+      - aws_efs_mount_target
+    attribute_path: encrypted
+    predicate: efs_encrypted
+    remediation: >-
+      Set encrypted = true on the aws_efs_file_system referenced by the
+      aws_efs_mount_target.
+
+  - id: TFPG-IAM-001
+    name: IamWildcardPolicy
+    title: IAM policy grants wildcard Action '*' on Resource '*'
+    severity: critical
+    resource_types:
+      - aws_iam_policy
+      - aws_iam_role_policy
+      - aws_iam_user_policy
+      - aws_iam_group_policy
+    attribute_path: policy
+    predicate: iam_wildcard_policy
+    remediation: >-
+      Replace Effect = "Allow" statements combining Action = "*" and
+      Resource = "*" with least-privilege actions and explicit resource ARNs.
+
+  - id: TFPG-IAM-002
+    name: IamWildcardTrustPolicy
+    title: IAM role trust policy allows a wildcard principal
+    severity: critical
+    resource_types:
+      - aws_iam_role
+    attribute_path: assume_role_policy
+    predicate: iam_wildcard_trust_principal
+    remediation: >-
+      Restrict assume_role_policy Principal to explicit AWS account ARNs,
+      services, or federated identity providers instead of "*".
+
+  - id: TFPG-EKS-001
+    name: EksPublicEndpointUnrestricted
+    title: EKS cluster has an unrestricted public API endpoint
+    severity: high
+    resource_types:
+      - aws_eks_cluster
+    attribute_path: vpc_config.public_access_cidrs
+    predicate: eks_public_endpoint
+    remediation: >-
+      Set vpc_config.endpoint_public_access = false, or restrict
+      vpc_config.public_access_cidrs to explicit corporate/VPN CIDR ranges
+      excluding 0.0.0.0/0 and ::/0.
+
+  - id: TFPG-EKS-002
+    name: EksControlPlaneLogs
+    title: EKS cluster missing audit or authenticator control plane logs
+    severity: medium
+    resource_types:
+      - aws_eks_cluster
+    attribute_path: enabled_cluster_log_types
+    predicate: eks_control_plane_logs
+    remediation: >-
+      Include both "audit" and "authenticator" in enabled_cluster_log_types on
+      the aws_eks_cluster resource.
+
+  - id: TFPG-CT-001
+    name: CloudTrailLogFileValidation
+    title: CloudTrail log file validation is disabled
+    severity: medium
+    resource_types:
+      - aws_cloudtrail
+    attribute_path: enable_log_file_validation
+    predicate: cloudtrail_log_validation
+    remediation: >-
+      Set enable_log_file_validation = true on the aws_cloudtrail resource so
+      tampering with delivered audit logs can be detected.
