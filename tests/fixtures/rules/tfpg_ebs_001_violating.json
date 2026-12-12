@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ebs_volume.unencrypted",
+      "mode": "managed",
+      "type": "aws_ebs_volume",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "availability_zone": "us-east-1a",
+          "size": 20,
+          "encrypted": false
+        }
+      }
+    }
+  ]
+}

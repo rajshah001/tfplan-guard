@@ -1,0 +1,35 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.unencrypted",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-unencrypted"
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.unencrypted",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-unencrypted",
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": true
+        }
+      }
+    }
+  ]
+}

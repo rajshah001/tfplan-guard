@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_cloudtrail.validated",
+      "mode": "managed",
+      "type": "aws_cloudtrail",
+      "name": "validated",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-trail",
+          "s3_bucket_name": "example-logs",
+          "enable_log_file_validation": true
+        }
+      }
+    }
+  ]
+}

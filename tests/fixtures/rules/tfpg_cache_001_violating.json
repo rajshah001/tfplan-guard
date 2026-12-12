@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_elasticache_replication_group.unencrypted",
+      "mode": "managed",
+      "type": "aws_elasticache_replication_group",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "replication_group_id": "example-cache",
+          "at_rest_encryption_enabled": false
+        }
+      }
+    }
+  ]
+}

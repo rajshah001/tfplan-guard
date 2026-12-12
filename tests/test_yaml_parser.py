@@ -1,0 +1,78 @@
+"""Tests for the zero-dependency YAML subset parser."""
+
+from __future__ import annotations
+
+import pytest
+
+from tfplan_guard._yaml import safe_load
+from tfplan_guard.models import YamlParseError
+
+
+def test_parses_nested_mappings_sequences_flow_and_scalars() -> None:
+    doc = """
+# Top-level comment
+fail_on: high  # inline comment
+enabled: true
+disabled: false
+empty_val: ~
+count: 42
+ratio: 3.5
+expiry: 2027-06-01
+quoted_hash: "keep # inside string"
+single_escaped: 'it''s: fine # here'
+flow_list: [80, 443, "8080"]
+flow_map: {severity: critical, enabled: true}
+flush_list:
+- one
+- two
+items:
+  - name: first
+    ports: [22, 3389]
+    notes: >-
+      Folded block
+      across lines.
+  - name: second
+    script: |-
+      line 1 # not a comment
+      line 2
+"""
+    parsed = safe_load(doc)
+    assert parsed["fail_on"] == "high"
+    assert parsed["enabled"] is True
+    assert parsed["disabled"] is False
+    assert parsed["empty_val"] is None
+    assert parsed["count"] == 42
+    assert parsed["ratio"] == 3.5
+    assert parsed["expiry"] == "2027-06-01"
+    assert parsed["quoted_hash"] == "keep # inside string"
+    assert parsed["single_escaped"] == "it's: fine # here"
+    assert parsed["flow_list"] == [80, 443, "8080"]
+    assert parsed["flow_map"] == {"severity": "critical", "enabled": True}
+    assert parsed["flush_list"] == ["one", "two"]
+    assert parsed["items"][0]["notes"] == "Folded block across lines."
+    assert parsed["items"][1]["script"] == "line 1 # not a comment\nline 2"
+
+
+def test_parses_json_and_empty_documents() -> None:
+    assert safe_load("") is None
+    assert safe_load("   # only comment\n") is None
+    assert safe_load('{"fail_on": "high", "rules": {"TFPG-CT-001": "critical"}}') == {
+        "fail_on": "high",
+        "rules": {"TFPG-CT-001": "critical"},
+    }
+
+
+@pytest.mark.parametrize(
+    "bad_yaml",
+    [
+        "\tbad_tab: true\n",
+        'unclosed: "hello\n',
+        "unclosed_single: 'hello\n",
+        "bad_flow: [1, 2\n",
+        "bad_map: {a: 1\n",
+        "a: 1\n  bad_indent: 2\n",
+    ],
+)
+def test_rejects_malformed_yaml(bad_yaml: str) -> None:
+    with pytest.raises(YamlParseError):
+        safe_load(bad_yaml)

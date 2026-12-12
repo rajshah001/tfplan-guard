@@ -1,0 +1,240 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.0",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.unprotected_logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "unprotected_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-unprotected-logs",
+          "acl": "public-read"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_policy.public_assets",
+      "mode": "managed",
+      "type": "aws_s3_bucket_policy",
+      "name": "public_assets",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-unprotected-logs",
+          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"s3:GetObject\",\"Resource\":\"arn:aws:s3:::example-unprotected-logs/*\"}]}"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_security_group.web_ssh",
+      "mode": "managed",
+      "type": "aws_security_group",
+      "name": "web_ssh",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "web-ssh",
+          "ingress": [
+            {
+              "from_port": 22,
+              "to_port": 22,
+              "protocol": "tcp",
+              "cidr_blocks": ["0.0.0.0/0"],
+              "ipv6_cidr_blocks": []
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_instance.app",
+      "mode": "managed",
+      "type": "aws_instance",
+      "name": "app",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "ami": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "metadata_options": [
+            {
+              "http_endpoint": "enabled",
+              "http_tokens": "optional"
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_ebs_volume.data",
+      "mode": "managed",
+      "type": "aws_ebs_volume",
+      "name": "data",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "availability_zone": "us-east-1a",
+          "size": 50,
+          "encrypted": false
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_rds_cluster.aurora",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "aurora",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-aurora",
+          "engine": "aurora-postgresql",
+          "storage_encrypted": false
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_elasticache_replication_group.sessions",
+      "mode": "managed",
+      "type": "aws_elasticache_replication_group",
+      "name": "sessions",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "replication_group_id": "example-sessions",
+          "at_rest_encryption_enabled": false
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_dynamodb_table.events",
+      "mode": "managed",
+      "type": "aws_dynamodb_table",
+      "name": "events",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-events",
+          "server_side_encryption": []
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_efs_file_system.shared",
+      "mode": "managed",
+      "type": "aws_efs_file_system",
+      "name": "shared",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "id": "fs-0123456789abcdef0",
+          "encrypted": false
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_efs_mount_target.shared_a",
+      "mode": "managed",
+      "type": "aws_efs_mount_target",
+      "name": "shared_a",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "file_system_id": "fs-0123456789abcdef0",
+          "subnet_id": "subnet-0123456789abcdef0"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_iam_policy.overprivileged",
+      "mode": "managed",
+      "type": "aws_iam_policy",
+      "name": "overprivileged",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-admin",
+          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"*\",\"Resource\":\"*\"}]}"
+        },
+        "after_unknown": {"arn": true}
+      }
+    },
+    {
+      "address": "aws_iam_role.wildcard_trust",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "wildcard_trust",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-open-role",
+          "assume_role_policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"*\"},\"Action\":\"sts:AssumeRole\"}]}"
+        },
+        "after_unknown": {"arn": true}
+      }
+    },
+    {
+      "address": "aws_eks_cluster.prod",
+      "mode": "managed",
+      "type": "aws_eks_cluster",
+      "name": "prod",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-eks",
+          "enabled_cluster_log_types": ["api"],
+          "vpc_config": [
+            {
+              "endpoint_public_access": true,
+              "endpoint_private_access": true,
+              "public_access_cidrs": ["0.0.0.0/0"]
+            }
+          ]
+        },
+        "after_unknown": {"arn": true}
+      }
+    },
+    {
+      "address": "aws_cloudtrail.org",
+      "mode": "managed",
+      "type": "aws_cloudtrail",
+      "name": "org",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-trail",
+          "s3_bucket_name": "example-audit-logs",
+          "enable_log_file_validation": false
+        },
+        "after_unknown": {"arn": true}
+      }
+    }
+  ]
+}

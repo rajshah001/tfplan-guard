@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_rds_cluster.encrypted_aurora",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "encrypted_aurora",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-aurora",
+          "engine": "aurora-postgresql",
+          "storage_encrypted": true
+        }
+      }
+    }
+  ]
+}

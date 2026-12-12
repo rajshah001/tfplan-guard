@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_iam_policy.least_privilege",
+      "mode": "managed",
+      "type": "aws_iam_policy",
+      "name": "least_privilege",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-least-privilege",
+          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\"],\"Resource\":\"arn:aws:s3:::example-bucket/*\"}]}"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_eks_cluster.private_api",
+      "mode": "managed",
+      "type": "aws_eks_cluster",
+      "name": "private_api",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-private-api",
+          "enabled_cluster_log_types": ["audit", "authenticator"],
+          "vpc_config": [
+            {
+              "endpoint_public_access": false,
+              "endpoint_private_access": true
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

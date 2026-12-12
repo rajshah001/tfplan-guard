@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.unencrypted",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "identifier": "example-db",
+          "engine": "postgres",
+          "storage_encrypted": false
+        }
+      }
+    }
+  ]
+}

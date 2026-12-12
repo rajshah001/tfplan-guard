@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket_acl.private",
+      "mode": "managed",
+      "type": "aws_s3_bucket_acl",
+      "name": "private",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-private-acl",
+          "acl": "private"
+        }
+      }
+    }
+  ]
+}

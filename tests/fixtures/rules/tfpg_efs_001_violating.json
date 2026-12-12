@@ -1,0 +1,33 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_efs_file_system.unencrypted",
+      "mode": "managed",
+      "type": "aws_efs_file_system",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "id": "fs-0000111122223333a",
+          "encrypted": false
+        }
+      }
+    },
+    {
+      "address": "aws_efs_mount_target.unencrypted_a",
+      "mode": "managed",
+      "type": "aws_efs_mount_target",
+      "name": "unencrypted_a",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "file_system_id": "fs-0000111122223333a",
+          "subnet_id": "subnet-0123456789abcdef0"
+        }
+      }
+    }
+  ]
+}

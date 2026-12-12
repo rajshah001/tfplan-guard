@@ -1,0 +1,21 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_dynamodb_table.encrypted",
+      "mode": "managed",
+      "type": "aws_dynamodb_table",
+      "name": "encrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-table",
+          "server_side_encryption": [
+            {"enabled": true}
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,323 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.0",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.secure_logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "secure_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-secure-logs"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.secure_logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "secure_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-secure-logs",
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": true
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_acl.secure_logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket_acl",
+      "name": "secure_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-secure-logs",
+          "acl": "private"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_policy.secure_logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket_policy",
+      "name": "secure_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-secure-logs",
+          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"EnforceTLS\",\"Effect\":\"Deny\",\"Principal\":\"*\",\"Action\":\"s3:*\",\"Resource\":\"arn:aws:s3:::example-secure-logs/*\",\"Condition\":{\"Bool\":{\"aws:SecureTransport\":\"false\"}}}]}"
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_server_side_encryption_configuration.secure_logs",
+      "mode": "managed",
+      "type": "aws_s3_bucket_server_side_encryption_configuration",
+      "name": "secure_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-secure-logs",
+          "rule": [
+            {
+              "apply_server_side_encryption_by_default": [
+                {
+                  "sse_algorithm": "aws:kms",
+                  "kms_master_key_id": "arn:aws:kms:us-east-1:111122223333:key/example"
+                }
+              ]
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_security_group.web_tls",
+      "mode": "managed",
+      "type": "aws_security_group",
+      "name": "web_tls",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "web-tls",
+          "ingress": [
+            {
+              "from_port": 443,
+              "to_port": 443,
+              "protocol": "tcp",
+              "cidr_blocks": ["0.0.0.0/0"],
+              "ipv6_cidr_blocks": ["::/0"]
+            },
+            {
+              "from_port": 22,
+              "to_port": 22,
+              "protocol": "tcp",
+              "cidr_blocks": ["10.0.0.0/8"],
+              "ipv6_cidr_blocks": []
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_instance.app",
+      "mode": "managed",
+      "type": "aws_instance",
+      "name": "app",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "ami": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "metadata_options": [
+            {
+              "http_endpoint": "enabled",
+              "http_tokens": "required"
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_ebs_volume.data",
+      "mode": "managed",
+      "type": "aws_ebs_volume",
+      "name": "data",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "availability_zone": "us-east-1a",
+          "size": 50,
+          "encrypted": true
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_db_instance.primary",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "primary",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "identifier": "example-primary",
+          "engine": "postgres",
+          "storage_encrypted": true
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_rds_cluster.aurora",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "aurora",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-aurora",
+          "engine": "aurora-postgresql",
+          "storage_encrypted": true
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_elasticache_replication_group.sessions",
+      "mode": "managed",
+      "type": "aws_elasticache_replication_group",
+      "name": "sessions",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "replication_group_id": "example-sessions",
+          "at_rest_encryption_enabled": true
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_dynamodb_table.events",
+      "mode": "managed",
+      "type": "aws_dynamodb_table",
+      "name": "events",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-events",
+          "server_side_encryption": [
+            {
+              "enabled": true
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_efs_file_system.shared",
+      "mode": "managed",
+      "type": "aws_efs_file_system",
+      "name": "shared",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "id": "fs-0123456789abcdef0",
+          "encrypted": true
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_efs_mount_target.shared_a",
+      "mode": "managed",
+      "type": "aws_efs_mount_target",
+      "name": "shared_a",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "file_system_id": "fs-0123456789abcdef0",
+          "subnet_id": "subnet-0123456789abcdef0"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_iam_policy.scoped_reader",
+      "mode": "managed",
+      "type": "aws_iam_policy",
+      "name": "scoped_reader",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-s3-reader",
+          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\"],\"Resource\":\"arn:aws:s3:::example-secure-logs/*\"}]}"
+        },
+        "after_unknown": {"arn": true}
+      }
+    },
+    {
+      "address": "aws_iam_role.app_role",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "app_role",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-app-role",
+          "assume_role_policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ec2.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]}"
+        },
+        "after_unknown": {"arn": true}
+      }
+    },
+    {
+      "address": "aws_eks_cluster.prod",
+      "mode": "managed",
+      "type": "aws_eks_cluster",
+      "name": "prod",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-eks",
+          "enabled_cluster_log_types": ["api", "audit", "authenticator"],
+          "vpc_config": [
+            {
+              "endpoint_public_access": true,
+              "endpoint_private_access": true,
+              "public_access_cidrs": ["203.0.113.0/24"]
+            }
+          ]
+        },
+        "after_unknown": {"arn": true}
+      }
+    },
+    {
+      "address": "aws_cloudtrail.org",
+      "mode": "managed",
+      "type": "aws_cloudtrail",
+      "name": "org",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-trail",
+          "s3_bucket_name": "example-secure-logs",
+          "enable_log_file_validation": true
+        },
+        "after_unknown": {"arn": true}
+      }
+    }
+  ]
+}

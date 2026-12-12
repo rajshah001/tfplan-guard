@@ -1,0 +1,25 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_eks_cluster.open_api",
+      "mode": "managed",
+      "type": "aws_eks_cluster",
+      "name": "open_api",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-open-api",
+          "enabled_cluster_log_types": ["audit", "authenticator"],
+          "vpc_config": [
+            {
+              "endpoint_public_access": true,
+              "public_access_cidrs": ["0.0.0.0/0"]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

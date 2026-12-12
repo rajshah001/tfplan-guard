@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_iam_role.scoped_trust",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "scoped_trust",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-scoped-trust",
+          "assume_role_policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::111122223333:root\"},\"Action\":\"sts:AssumeRole\"}]}"
+        }
+      }
+    }
+  ]
+}
