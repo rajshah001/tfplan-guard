@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -21,6 +22,16 @@ FIXED_TODAY = date(2026, 12, 12)
 class _FakeTtyStdin(io.StringIO):
     def isatty(self) -> bool:
         return True
+
+
+class _BrokenStdin(io.StringIO):
+    def read(self, size: int | None = -1) -> str:
+        raise OSError("broken stdin stream")
+
+
+class _NonUtf8Stdin(io.StringIO):
+    def read(self, size: int | None = -1) -> str:
+        raise UnicodeDecodeError("utf-8", b"\xff\xfe", 0, 1, "invalid start byte")
 
 
 def test_cli_exit_codes_compliant_and_violating() -> None:
@@ -125,6 +136,111 @@ def test_cli_usage_and_parse_errors_return_exit_code_2(tmp_path: Path) -> None:
 
     # Invalid CLI flag -> argparse exit 2
     assert main(["--definitely-not-a-flag"], stdout=io.StringIO(), stderr=io.StringIO()) == 2
+
+
+def test_cli_binary_inputs_and_stdin_errors_exit_2_without_traceback(tmp_path: Path) -> None:
+    binary_plan = tmp_path / "tfplan.bin"
+    binary_plan.write_bytes(b"PK\x03\x04\xff\xfe\x00\x80not-utf8-json")
+
+    # Binary plan file via main()
+    err_plan = io.StringIO()
+    rc_plan = main([str(binary_plan)], stdout=io.StringIO(), stderr=err_plan)
+    assert rc_plan == 2
+    assert err_plan.getvalue().startswith("Error:")
+    assert "show -json" in err_plan.getvalue()
+    assert "Traceback" not in err_plan.getvalue()
+
+    # Binary plan file via subprocess (verifies no uncaught exception -> exit 2, not 1)
+    proc_plan = subprocess.run(
+        [sys.executable, "-m", "tfplan_guard", str(binary_plan)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc_plan.returncode == 2
+    assert proc_plan.stderr.startswith("Error:")
+    assert "show -json" in proc_plan.stderr
+    assert "Traceback" not in proc_plan.stderr
+
+    # Binary stdin piped via subprocess under both default and strict UTF-8 IO encoding
+    strict_env = {**os.environ, "PYTHONIOENCODING": "utf-8:strict"}
+    for extra_args in (["-"], []):
+        for env in (None, strict_env):
+            proc_stdin = subprocess.run(
+                [sys.executable, "-m", "tfplan_guard", *extra_args],
+                input=b"PK\x03\x04\xff\xfe\x00\x80",
+                capture_output=True,
+                env=env,
+                check=False,
+            )
+            stderr_text = proc_stdin.stderr.decode("utf-8", errors="replace")
+            assert proc_stdin.returncode == 2
+            assert stderr_text.startswith("Error:")
+            assert "show -json" in stderr_text
+            assert "Traceback" not in stderr_text
+
+    # Non-UTF-8 and OSError stdin streams via main()
+    err_non_utf8 = io.StringIO()
+    assert main(["-"], stdin=_NonUtf8Stdin(), stdout=io.StringIO(), stderr=err_non_utf8) == 2
+    assert "show -json" in err_non_utf8.getvalue()
+
+    err_broken = io.StringIO()
+    assert main(["-"], stdin=_BrokenStdin(), stdout=io.StringIO(), stderr=err_broken) == 2
+    assert "Unable to read plan input from stdin" in err_broken.getvalue()
+
+    # Binary --config file via main() and subprocess
+    binary_cfg = tmp_path / "rules.bin"
+    binary_cfg.write_bytes(b"\xff\xfe\x00\x80binary-config")
+
+    err_cfg = io.StringIO()
+    rc_cfg = main(
+        [str(FIXTURES_DIR / "compliant.json"), "--config", str(binary_cfg)],
+        stdout=io.StringIO(),
+        stderr=err_cfg,
+    )
+    assert rc_cfg == 2
+    assert err_cfg.getvalue().startswith("Error:")
+    assert "UTF-8" in err_cfg.getvalue()
+    assert "Traceback" not in err_cfg.getvalue()
+
+    proc_cfg = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "tfplan_guard",
+            str(FIXTURES_DIR / "compliant.json"),
+            "--config",
+            str(binary_cfg),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc_cfg.returncode == 2
+    assert proc_cfg.stderr.startswith("Error:")
+    assert "UTF-8" in proc_cfg.stderr
+    assert "Traceback" not in proc_cfg.stderr
+
+    # Config with unhashable YAML mapping key -> exit 2 cleanly
+    unhashable_cfg = tmp_path / "unhashable.yaml"
+    unhashable_cfg.write_text("a: {[1]: 2}\n", encoding="utf-8")
+    proc_yaml = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "tfplan_guard",
+            str(FIXTURES_DIR / "compliant.json"),
+            "--config",
+            str(unhashable_cfg),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc_yaml.returncode == 2
+    assert proc_yaml.stderr.startswith("Error:")
+    assert "unhashable mapping key" in proc_yaml.stderr
+    assert "Traceback" not in proc_yaml.stderr
 
 
 def test_cli_output_flag_and_list_rules(tmp_path: Path) -> None:

@@ -98,6 +98,16 @@ def _find_mapping_colon(text: str) -> int:
     return -1
 
 
+def _validate_mapping_key(key: Any, line_no: int) -> None:
+    """Ensure a parsed YAML mapping key is hashable."""
+    try:
+        hash(key)
+    except TypeError as exc:
+        raise YamlParseError(
+            f"Line {line_no}: unhashable mapping key of type {type(key).__name__}"
+        ) from exc
+
+
 def _parse_scalar(raw: str, line_no: int) -> Any:
     """Parse a scalar or flow collection token."""
     token = raw.strip()
@@ -222,6 +232,7 @@ class _FlowParser:
             self._skip_ws()
             if self.pos >= self.length or self.text[self.pos] != ":":
                 raise YamlParseError(f"Line {self.line_no}: expected ':' in flow mapping")
+            _validate_mapping_key(key, self.line_no)
             self.pos += 1
             val, _ = self.parse_value()
             result[key] = val
@@ -397,7 +408,10 @@ class _YamlParser:
                 item_indent = dash_pos + 1 + spaces_after_dash
                 key_raw = rest[:colon_idx].strip()
                 val_raw = rest[colon_idx + 1 :].strip()
+                if not key_raw:
+                    raise YamlParseError(f"Line {line_no}: empty mapping key")
                 first_key = _parse_scalar(key_raw, line_no)
+                _validate_mapping_key(first_key, line_no)
                 first_val = self._parse_mapping_value(val_raw, item_indent, line_no)
                 mapping: dict[Any, Any] = {first_key: first_val}
                 items.append(self._parse_mapping(item_indent, existing=mapping))
@@ -437,6 +451,7 @@ class _YamlParser:
             if not key_raw:
                 raise YamlParseError(f"Line {line_no}: empty mapping key")
             key = _parse_scalar(key_raw, line_no)
+            _validate_mapping_key(key, line_no)
             mapping[key] = self._parse_mapping_value(val_raw, map_indent, line_no)
         return mapping
 

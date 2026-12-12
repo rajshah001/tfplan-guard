@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections.abc import Sequence
 from datetime import date
@@ -12,10 +13,11 @@ from typing import TextIO
 from tfplan_guard.config import load_bundled_rules, resolve_configuration
 from tfplan_guard.engine import evaluate_plan
 from tfplan_guard.formatters import render_json, render_sarif, render_table
-from tfplan_guard.models import SEVERITIES, TfplanGuardError
+from tfplan_guard.models import SEVERITIES, PlanParseError, TfplanGuardError
 from tfplan_guard.plan import load_plan_text
 
 __version__ = "0.1.0"
+_SURROGATE_RE = re.compile(r"[\ud800-\udfff]")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -97,11 +99,25 @@ def _render_rule_list() -> str:
 
 
 def _read_plan_input(plan_arg: str | None, stdin: TextIO) -> tuple[str, str]:
-    if plan_arg == "-":
-        return stdin.read(), "-"
+    if plan_arg == "-" or (plan_arg is None and not stdin.isatty()):
+        try:
+            raw = stdin.read()
+        except UnicodeDecodeError as exc:
+            raise PlanParseError(
+                f"Plan input from stdin is not valid UTF-8 text: {exc}. "
+                "Provide UTF-8 JSON output from 'terraform show -json' or 'tofu show -json' "
+                "rather than a binary plan file."
+            ) from exc
+        except OSError as exc:
+            raise PlanParseError(f"Unable to read plan input from stdin: {exc}") from exc
+        if _SURROGATE_RE.search(raw):
+            raise PlanParseError(
+                "Plan input from stdin is not valid UTF-8 text. "
+                "Provide UTF-8 JSON output from 'terraform show -json' or 'tofu show -json' "
+                "rather than a binary plan file."
+            )
+        return raw, "-"
     if plan_arg is None:
-        if not stdin.isatty():
-            return stdin.read(), "-"
         raise TfplanGuardError(
             "Missing plan JSON path. Pass a file path (e.g. 'tfplan-guard plan.json') "
             "or pipe 'tofu show -json tfplan | tfplan-guard'."
@@ -109,6 +125,12 @@ def _read_plan_input(plan_arg: str | None, stdin: TextIO) -> tuple[str, str]:
     path = Path(plan_arg)
     try:
         return path.read_text(encoding="utf-8"), plan_arg
+    except UnicodeDecodeError as exc:
+        raise PlanParseError(
+            f"Plan file {plan_arg} is not valid UTF-8 text: {exc}. "
+            "Provide UTF-8 JSON output from 'terraform show -json' or 'tofu show -json' "
+            "rather than a binary plan file."
+        ) from exc
     except OSError as exc:
         raise TfplanGuardError(f"Unable to read plan file {plan_arg}: {exc}") from exc
 

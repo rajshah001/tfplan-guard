@@ -247,6 +247,11 @@ def load_user_config(
     """Load and validate a user --config YAML file."""
     try:
         text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConfigError(
+            f"Config file {path} is not valid UTF-8 text: {exc}. "
+            "Provide a UTF-8 YAML configuration file."
+        ) from exc
     except OSError as exc:
         raise ConfigError(f"Unable to read config file {path}: {exc}") from exc
 

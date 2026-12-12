@@ -71,8 +71,31 @@ def test_parses_json_and_empty_documents() -> None:
         "bad_flow: [1, 2\n",
         "bad_map: {a: 1\n",
         "a: 1\n  bad_indent: 2\n",
+        "a: {[1]: 2}\n",
+        "a: {{x: 1}: 2}\n",
+        "a:\n  [1]: 2\n",
+        "a:\n  {x: 1}: 2\n",
+        "- [1]: 2\n",
+        "- {x: 1}: 2\n",
+        "# comment\n[1]: 2\n",
     ],
 )
 def test_rejects_malformed_yaml(bad_yaml: str) -> None:
     with pytest.raises(YamlParseError):
         safe_load(bad_yaml)
+
+
+@pytest.mark.parametrize(
+    "unhashable_yaml",
+    [
+        "a: {[1]: 2}\n",
+        "a: {{x: 1}: 2}\n",
+        "a:\n  [1, 2]: value\n",
+        "a:\n  {k: v}: value\n",
+        "- [1]: 2\n",
+        "- {k: v}: 2\n",
+    ],
+)
+def test_unhashable_mapping_keys_raise_yaml_parse_error(unhashable_yaml: str) -> None:
+    with pytest.raises(YamlParseError, match="unhashable mapping key"):
+        safe_load(unhashable_yaml)
