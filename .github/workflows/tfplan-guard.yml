@@ -1,0 +1,124 @@
+name: Terraform Plan Guard
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: "Directory containing Terraform/OpenTofu configuration"
+        required: false
+        type: string
+        default: "examples/ci-smoke"
+      fail-on:
+        description: "Minimum severity that fails the gate (low, medium, high, critical)"
+        required: false
+        type: string
+        default: "high"
+      config-path:
+        description: "Optional path to a tfplan-guard rules.yaml override file"
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      working-directory:
+        description: "Directory containing Terraform/OpenTofu configuration"
+        required: false
+        type: string
+        default: "examples/ci-smoke"
+      fail-on:
+        description: "Minimum severity that fails the gate (low, medium, high, critical)"
+        required: false
+        type: string
+        default: "high"
+      config-path:
+        description: "Optional path to a tfplan-guard rules.yaml override file"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  plan-and-guard:
+    name: Plan and evaluate with tfplan-guard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      sarif_generated: ${{ steps.guard.outputs.sarif_generated }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install tfplan-guard
+        run: python -m pip install --no-deps .
+
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
+
+      - name: Generate plan and evaluate guardrails
+        id: guard
+        env:
+          TF_WORKDIR: ${{ inputs.working-directory || 'examples/ci-smoke' }}
+          FAIL_ON: ${{ inputs.fail-on || 'high' }}
+          CONFIG_PATH: ${{ inputs.config-path || '' }}
+        run: |
+          set -o pipefail
+          tofu -chdir="$TF_WORKDIR" init -backend=false -input=false
+          tofu -chdir="$TF_WORKDIR" plan -input=false -out=tfplan
+          ARGS=(--format sarif --fail-on "$FAIL_ON" --output "$GITHUB_WORKSPACE/tfplan-guard.sarif")
+          if [ -n "$CONFIG_PATH" ]; then
+            ARGS+=(--config "$CONFIG_PATH")
+          fi
+          set +e
+          tofu -chdir="$TF_WORKDIR" show -json tfplan | tfplan-guard "${ARGS[@]}"
+          GATE_EXIT=$?
+          set -e
+          echo "exit_code=$GATE_EXIT" >> "$GITHUB_OUTPUT"
+          if [ -f "$GITHUB_WORKSPACE/tfplan-guard.sarif" ]; then
+            echo "sarif_generated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "sarif_generated=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload SARIF artifact for upload job
+        if: always() && steps.guard.outputs.sarif_generated == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tfplan-guard-sarif
+          path: tfplan-guard.sarif
+          retention-days: 1
+
+      - name: Enforce guardrail exit code
+        env:
+          GATE_EXIT: ${{ steps.guard.outputs.exit_code }}
+        run: exit "${GATE_EXIT:-2}"
+
+  upload-sarif:
+    name: Upload SARIF to GitHub Security tab
+    runs-on: ubuntu-latest
+    needs: plan-and-guard
+    if: ${{ !cancelled() && needs.plan-and-guard.outputs.sarif_generated == 'true' }}
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Download SARIF artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tfplan-guard-sarif
+          path: sarif-results
+
+      - name: Upload SARIF file to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: sarif-results/tfplan-guard.sarif
+          category: tfplan-guard
