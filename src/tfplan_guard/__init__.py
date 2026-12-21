@@ -3,7 +3,7 @@
 from tfplan_guard.cli import __version__, main
 from tfplan_guard.config import load_bundled_rules, parse_cli_ignore, resolve_configuration
 from tfplan_guard.engine import evaluate_plan
-from tfplan_guard.formatters import render_json, render_sarif, render_table
+from tfplan_guard.formatters import render_json, render_markdown, render_sarif, render_table
 from tfplan_guard.models import (
     ConfigError,
     EvaluationReport,
@@ -36,6 +36,7 @@ __all__ = [
     "parse_cli_ignore",
     "parse_plan_dict",
     "render_json",
+    "render_markdown",
     "render_sarif",
     "render_table",
     "resolve_configuration",

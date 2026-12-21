@@ -12,7 +12,7 @@ from typing import TextIO
 
 from tfplan_guard.config import load_bundled_rules, resolve_configuration
 from tfplan_guard.engine import evaluate_plan
-from tfplan_guard.formatters import render_json, render_sarif, render_table
+from tfplan_guard.formatters import render_json, render_markdown, render_sarif, render_table
 from tfplan_guard.models import SEVERITIES, PlanParseError, TfplanGuardError
 from tfplan_guard.plan import load_plan_text
 
@@ -37,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-f",
         "--format",
-        choices=("table", "json", "sarif"),
+        choices=("table", "json", "sarif", "markdown"),
         default="table",
         help="Output format (default: table).",
     )
@@ -180,6 +180,8 @@ def main(
             rendered = render_table(report)
         elif args.format == "json":
             rendered = render_json(report, version=__version__)
+        elif args.format == "markdown":
+            rendered = render_markdown(report)
         else:
             rendered = render_sarif(report, version=__version__)
 

@@ -73,3 +73,19 @@ def test_e2e_opentofu_terraform_data_plan_piped_to_tfplan_guard(tmp_path: Path) 
     sarif = json.loads(guard_sarif.stdout)
     assert sarif["version"] == "2.1.0"
     assert sarif["runs"][0]["results"] == []
+
+    # Also verify the Markdown summary on the real OpenTofu plan
+    guard_markdown = subprocess.run(
+        [sys.executable, "-m", "tfplan_guard", "--format", "markdown"],
+        input=show_proc.stdout,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert guard_markdown.returncode == 0, f"tfplan-guard markdown failed:\n{guard_markdown.stderr}"
+    assert guard_markdown.stdout == (
+        "## tfplan-guard\n\n"
+        "**PASS**: 0 finding(s) [critical=0, high=0, medium=0, low=0] "
+        "(evaluated=1, ignored=0, fail-on=low).\n\n"
+        "No blocked changes.\n"
+    )
