@@ -1,9 +1,11 @@
-"""Output formatters for terminal table, JSON, and OASIS SARIF 2.1.0."""
+"""Output formatters for terminal table, Markdown, JSON, and OASIS SARIF 2.1.0."""
 
 from __future__ import annotations
 
 import hashlib
+import html
 import json
+import re
 import textwrap
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -101,6 +103,80 @@ def render_table(report: EvaluationReport) -> str:
         f"ignored={len(report.ignored_findings)}, fail-on={report.fail_on})."
     )
     return "\n".join(lines) + "\n"
+
+
+_MARKDOWN_HEADERS = ("Rule ID", "Severity", "Resource Address", "Action", "Message")
+# Inline markup openers in a GitHub Flavored Markdown table cell: backslashes (which
+# would otherwise escape the next character), code spans (`), emphasis (*), and
+# strikethrough (~). "[" is escaped so links and images can never open; "|" is
+# escaped separately because it delimits cells.
+_MARKDOWN_SPECIALS_RE = re.compile(r"[\\`*~\[]")
+_UNDERSCORE_RUN_RE = re.compile(r"_+")
+
+
+def _escape_underscores(text: str) -> str:
+    """Escape the underscore runs that can open or close emphasis in CommonMark.
+
+    A run flanked by alphanumerics on both sides (as in aws_s3_bucket) is intraword,
+    can do neither, and stays readable. Every other run is escaped as a whole because
+    escaping only part of a run (e.g. only the outer underscores of "___a___") itself
+    yields a strong-emphasis pair.
+    """
+    pieces: list[str] = []
+    cursor = 0
+    for match in _UNDERSCORE_RUN_RE.finditer(text):
+        before = text[match.start() - 1] if match.start() else ""
+        after = text[match.end()] if match.end() < len(text) else ""
+        if before.isalnum() and after.isalnum():
+            continue
+        pieces.append(text[cursor : match.start()])
+        pieces.append(r"\_" * len(match.group()))
+        cursor = match.end()
+    pieces.append(text[cursor:])
+    return "".join(pieces)
+
+
+def _markdown_cell(value: object) -> str:
+    """Flatten and escape one value for safe use inside a Markdown table cell."""
+    # Whitespace runs (including every line-break character) become a single space so a
+    # value cannot end its row or start a new block; HTML escaping neutralizes raw HTML
+    # and autolinks while keeping any literal "&...;" entity in the value exact.
+    text = html.escape(" ".join(str(value).split()), quote=False)
+    text = _MARKDOWN_SPECIALS_RE.sub(lambda m: "\\" + m.group(), text)
+    text = text.replace("|", r"\|")
+    return _escape_underscores(text)
+
+
+def render_markdown(report: EvaluationReport) -> str:
+    """Render findings as GitHub Flavored Markdown for a job summary or PR comment.
+
+    The document is an H2 title, one PASS/FAIL line with per-severity counts, the
+    findings table, and a single "No blocked changes" line whenever the plan passes.
+    Every cell is escaped by _markdown_cell, so plan-controlled values (resource
+    addresses, actions, messages) are always rendered as plain text inside their cell.
+    """
+    passed = report.passed
+    counts = _severity_counts(report.findings)
+    breakdown = ", ".join(f"{severity}={count}" for severity, count in counts.items())
+    status_line = (
+        f"**{'PASS' if passed else 'FAIL'}**: {len(report.findings)} finding(s) "
+        f"[{breakdown}] (evaluated={report.resources_evaluated}, "
+        f"ignored={len(report.ignored_findings)}, fail-on={report.fail_on})."
+    )
+
+    sections = ["## tfplan-guard", status_line]
+    if passed:
+        sections.append("No blocked changes.")
+    if report.findings:
+        rows = [
+            "| " + " | ".join(_MARKDOWN_HEADERS) + " |",
+            "| " + " | ".join("---" for _ in _MARKDOWN_HEADERS) + " |",
+        ]
+        for f in report.findings:
+            cells = (f.rule_id, f.severity, f.resource_address, ", ".join(f.actions), f.message)
+            rows.append("| " + " | ".join(_markdown_cell(cell) for cell in cells) + " |")
+        sections.append("\n".join(rows))
+    return "\n\n".join(sections) + "\n"
 
 
 def _finding_to_dict(finding: Finding) -> dict[str, Any]:

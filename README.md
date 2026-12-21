@@ -6,7 +6,7 @@ A zero-dependency CI guardrail that reads `terraform show -json` or `tofu show -
 - **Zero runtime dependencies:** Uses only the Python standard library (`argparse`, `json`, `importlib.resources`, and a built-in strict YAML subset parser).
 - **Change-aware evaluation:** Evaluates only `create`, `update`, and `replace` actions. On updates, compares `change.before` against `change.after` so remediations pass while persisting misconfigurations and regressions that remove protection are blocked. `delete`, `no-op`, and `read` actions are ignored.
 - **Accountable exceptions:** Every `--ignore` or config `ignores` override requires an explicit `owner` and an unexpired ISO 8601 `expires` date (`YYYY-MM-DD`). Missing-owner or expired entries are rejected with exit code `2`.
-- **CI-native outputs:** Emits terminal tables, structured JSON, and OASIS SARIF 2.1.0 ready for the GitHub Security tab.
+- **CI-native outputs:** Emits terminal tables, GitHub Flavored Markdown for `$GITHUB_STEP_SUMMARY` or PR comments, structured JSON, and OASIS SARIF 2.1.0 ready for the GitHub Security tab.
 
 ## Quick Start
 
@@ -42,6 +42,9 @@ python -m tfplan_guard tests/fixtures/violating.json
 
 # SARIF 2.1.0 for GitHub Code Scanning
 python -m tfplan_guard tests/fixtures/violating.json --format sarif --fail-on high --output results.sarif
+
+# GitHub Flavored Markdown for $GITHUB_STEP_SUMMARY or a PR comment
+python -m tfplan_guard tests/fixtures/violating.json --format markdown --fail-on high
 
 # Clean plan
 python -m tfplan_guard tests/fixtures/compliant.json
@@ -141,6 +144,58 @@ Observed output from `python -m tfplan_guard tests/fixtures/compliant.json`:
 
 ```text
 PASS: No policy violations found (18 resource(s) evaluated).
+```
+
+### Markdown
+
+`--format markdown` renders GitHub Flavored Markdown for a job summary (`$GITHUB_STEP_SUMMARY`) or a PR comment: an H2 title, one pass/fail line with per-severity counts, and the findings table.
+
+Observed output from `python -m tfplan_guard tests/fixtures/violating.json --format markdown --fail-on high` (exit code `1`):
+
+```markdown
+## tfplan-guard
+
+**FAIL**: 17 finding(s) [critical=3, high=11, medium=3, low=0] (evaluated=14, ignored=0, fail-on=high).
+
+| Rule ID | Severity | Resource Address | Action | Message |
+| --- | --- | --- | --- | --- |
+| TFPG-IAM-001 | critical | aws_iam_policy.overprivileged | create | IAM policy statement allows Action '\*' on Resource '\*'. |
+| TFPG-IAM-002 | critical | aws_iam_role.wildcard_trust | create | IAM role trust policy allows a wildcard Principal '\*'. |
+| TFPG-S3-003 | critical | aws_s3_bucket_policy.public_assets | create | S3 bucket policy allows public access with wildcard Principal '\*'. |
+| TFPG-EBS-001 | high | aws_ebs_volume.data | create | EBS volume encrypted is False (expected true). |
+| TFPG-EFS-001 | high | aws_efs_file_system.shared | create | EFS file system encrypted is False (expected true). |
+| TFPG-EFS-001 | high | aws_efs_mount_target.shared_a | create | EFS mount target attaches to unencrypted file system aws_efs_file_system.shared (encrypted=False). |
+| TFPG-EKS-001 | high | aws_eks_cluster.prod | create | EKS cluster public endpoint allows unrestricted access from 0.0.0.0/0. |
+| TFPG-CACHE-001 | high | aws_elasticache_replication_group.sessions | create | ElastiCache replication group at_rest_encryption_enabled is False (expected true). |
+| TFPG-EC2-001 | high | aws_instance.app | create | EC2 instance metadata_options.http_tokens is 'optional' (expected 'required'). |
+| TFPG-RDS-001 | high | aws_rds_cluster.aurora | create | Aurora/RDS cluster storage_encrypted is False (expected true). |
+| TFPG-S3-001 | high | aws_s3_bucket.unprotected_logs | create | S3 bucket has no associated aws_s3_bucket_public_access_block resource. |
+| TFPG-S3-002 | high | aws_s3_bucket.unprotected_logs | create | S3 bucket uses public canned ACL 'public-read'. |
+| TFPG-S3-004 | high | aws_s3_bucket.unprotected_logs | create | S3 bucket has no server-side encryption configuration. |
+| TFPG-NET-001 | high | aws_security_group.web_ssh | create | Security group ingress allows 0.0.0.0/0 on port 22 (outside allowlist \[80, 443]). |
+| TFPG-CT-001 | medium | aws_cloudtrail.org | create | CloudTrail enable_log_file_validation is False (expected true). |
+| TFPG-DDB-001 | medium | aws_dynamodb_table.events | create | DynamoDB table does not set server_side_encryption.enabled = true. |
+| TFPG-EKS-002 | medium | aws_eks_cluster.prod | create | EKS cluster is missing required control plane log type(s): audit, authenticator. |
+```
+
+Observed output from `python -m tfplan_guard tests/fixtures/compliant.json --format markdown` (exit code `0`):
+
+```markdown
+## tfplan-guard
+
+**PASS**: 0 finding(s) [critical=0, high=0, medium=0, low=0] (evaluated=18, ignored=0, fail-on=low).
+
+No blocked changes.
+```
+
+A plan that passes still lists findings below the `--fail-on` threshold beneath the `No blocked changes` line.
+
+Every table cell is escaped, so plan-controlled values (resource addresses, actions, messages) are rendered as plain text inside their cell: newlines are collapsed and pipes, backticks, angle brackets, and the other inline markup characters are neutralized, so a plan value cannot break out of the table or add HTML, emphasis, link, or image markup. Intraword underscores stay readable (`aws_s3_bucket`).
+
+To publish the report on a workflow run's summary page, append it to `$GITHUB_STEP_SUMMARY`. The exit code still follows the gate (`0` clean, `1` blocked):
+
+```bash
+tofu show -json tfplan | tfplan-guard --format markdown --fail-on high >> "$GITHUB_STEP_SUMMARY"
 ```
 
 ### SARIF 2.1.0

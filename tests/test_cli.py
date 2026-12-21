@@ -266,6 +266,64 @@ def test_cli_output_flag_and_list_rules(tmp_path: Path) -> None:
     assert "TFPG-CT-001" in list_out.getvalue()
 
 
+def test_cli_markdown_format_dispatch_and_output_file(tmp_path: Path) -> None:
+    out_bad = io.StringIO()
+    err_bad = io.StringIO()
+    rc_bad = main(
+        [str(FIXTURES_DIR / "violating.json"), "--format", "markdown", "--fail-on", "high"],
+        stdout=out_bad,
+        stderr=err_bad,
+    )
+    assert rc_bad == 1
+    assert err_bad.getvalue() == ""
+    assert out_bad.getvalue().startswith("## tfplan-guard\n\n**FAIL**:")
+    assert "| Rule ID | Severity | Resource Address | Action | Message |" in out_bad.getvalue()
+
+    # --output writes the summary to a file and leaves stdout empty
+    out_file = tmp_path / "summary.md"
+    out_empty = io.StringIO()
+    rc_file = main(
+        [
+            str(FIXTURES_DIR / "compliant.json"),
+            "--format",
+            "markdown",
+            "--output",
+            str(out_file),
+        ],
+        stdout=out_empty,
+        stderr=io.StringIO(),
+    )
+    assert rc_file == 0
+    assert out_empty.getvalue() == ""
+    assert out_file.read_text(encoding="utf-8").endswith("\nNo blocked changes.\n")
+
+    # The summary format does not change the gate: a below-threshold finding still passes.
+    out_below = io.StringIO()
+    rc_below = main(
+        [
+            str(FIXTURES_DIR / "rules" / "tfpg_ct_001_violating.json"),
+            "--format",
+            "markdown",
+            "--fail-on",
+            "high",
+        ],
+        stdout=out_below,
+        stderr=io.StringIO(),
+    )
+    assert rc_below == 0
+    assert "TFPG-CT-001" in out_below.getvalue()
+    assert "No blocked changes" in out_below.getvalue()
+
+    help_proc = subprocess.run(
+        [sys.executable, "-m", "tfplan_guard", "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert help_proc.returncode == 0
+    assert "{table,json,sarif,markdown}" in help_proc.stdout
+
+
 def test_python_module_subprocess_invocation() -> None:
     proc_bad = subprocess.run(
         [
