@@ -9,8 +9,8 @@ from tfplan_guard.engine import evaluate_plan
 from tfplan_guard.plan import parse_plan_dict
 
 
-def _eval(changes: list[dict[str, Any]]):
-    plan = parse_plan_dict({"format_version": "1.2", "resource_changes": changes})
+def _eval(changes: list[dict[str, Any]], **extra: Any):
+    plan = parse_plan_dict({"format_version": "1.2", "resource_changes": changes, **extra})
     return evaluate_plan(plan, load_bundled_rules())
 
 
@@ -154,6 +154,159 @@ def test_update_that_leaves_resource_non_compliant_fires_as_persisting() -> None
     assert finding.change_status == "persisting"
 
 
+def test_s3_versioning_update_regression_persisting_and_remediation() -> None:
+    def _bucket(name: str, before: bool, after: bool) -> dict[str, Any]:
+        return {
+            "address": f"aws_s3_bucket.{name}",
+            "mode": "managed",
+            "type": "aws_s3_bucket",
+            "name": name,
+            "change": {
+                "actions": ["update"],
+                "before": {"versioning": [{"enabled": before}]},
+                "after": {"versioning": [{"enabled": after}]},
+            },
+        }
+
+    report = _eval(
+        [
+            _bucket("disabled", True, False),
+            _bucket("untouched", False, False),
+            _bucket("fixed", False, True),
+        ]
+    )
+    statuses = {
+        f.resource_address: f.change_status for f in report.findings if f.rule_id == "TFPG-S3-005"
+    }
+    assert statuses == {
+        "aws_s3_bucket.disabled": "regression",
+        "aws_s3_bucket.untouched": "persisting",
+    }
+
+
+def _versioning_change(
+    name: str, actions: list[str], before: dict[str, Any] | None, after: dict[str, Any] | None
+) -> dict[str, Any]:
+    return {
+        "address": f"aws_s3_bucket_versioning.{name}",
+        "mode": "managed",
+        "type": "aws_s3_bucket_versioning",
+        "name": name,
+        "change": {"actions": actions, "before": before, "after": after},
+    }
+
+
+def _versioning_values(status: str) -> dict[str, Any]:
+    return {"bucket": "example-app", "versioning_configuration": [{"status": status}]}
+
+
+def test_s3_versioning_dedicated_resource_update_regression_and_remediation() -> None:
+    report = _eval(
+        [
+            _versioning_change(
+                "disabled",
+                ["update"],
+                _versioning_values("Enabled"),
+                _versioning_values("Suspended"),
+            ),
+            _versioning_change(
+                "fixed", ["update"], _versioning_values("Suspended"), _versioning_values("Enabled")
+            ),
+        ]
+    )
+    assert [(f.rule_id, f.resource_address, f.change_status) for f in report.findings] == [
+        ("TFPG-S3-005", "aws_s3_bucket_versioning.disabled", "regression")
+    ]
+
+
+def _in_place_bucket_update() -> dict[str, Any]:
+    return {
+        "address": "aws_s3_bucket.app",
+        "mode": "managed",
+        "type": "aws_s3_bucket",
+        "name": "app",
+        "change": {
+            "actions": ["update"],
+            "before": {"bucket": "example-app", "tags": {"v": "1"}, "versioning": []},
+            "after": {"bucket": "example-app", "tags": {"v": "2"}, "versioning": []},
+        },
+    }
+
+
+def test_s3_versioning_enabled_companion_created_beside_in_place_bucket_update_passes() -> None:
+    report = _eval(
+        [
+            _in_place_bucket_update(),
+            {
+                "address": "aws_s3_bucket_versioning.app",
+                "mode": "managed",
+                "type": "aws_s3_bucket_versioning",
+                "name": "app",
+                "change": {
+                    "actions": ["create"],
+                    "before": None,
+                    "after": {"mfa": None, "versioning_configuration": [{"status": "Enabled"}]},
+                    "after_unknown": {
+                        "bucket": True,
+                        "id": True,
+                        "versioning_configuration": [{"mfa_delete": True}],
+                    },
+                },
+            },
+        ],
+        configuration={
+            "root_module": {
+                "resources": [
+                    {
+                        "address": "aws_s3_bucket_versioning.app",
+                        "expressions": {
+                            "bucket": {"references": ["aws_s3_bucket.app.id", "aws_s3_bucket.app"]}
+                        },
+                    }
+                ]
+            }
+        },
+    )
+    assert [f for f in report.findings if f.rule_id == "TFPG-S3-005"] == []
+
+
+def test_s3_versioning_bucket_reports_when_its_companion_is_untouched_or_deleted() -> None:
+    untouched = _eval(
+        [_in_place_bucket_update()],
+        planned_values={
+            "root_module": {
+                "resources": [
+                    {
+                        "address": "aws_s3_bucket_versioning.app",
+                        "mode": "managed",
+                        "type": "aws_s3_bucket_versioning",
+                        "name": "app",
+                        "values": _versioning_values("Suspended"),
+                    }
+                ]
+            }
+        },
+    )
+    deleted = _eval(
+        [
+            _in_place_bucket_update(),
+            _versioning_change("app", ["delete"], _versioning_values("Enabled"), None),
+        ]
+    )
+
+    def _bucket_findings(report) -> list[tuple[str, str, str]]:
+        return [
+            (f.resource_address, f.attribute_path, f.change_status)
+            for f in report.findings
+            if f.rule_id == "TFPG-S3-005"
+        ]
+
+    assert _bucket_findings(untouched) == [
+        ("aws_s3_bucket.app", "versioning.enabled", "persisting")
+    ]
+    assert _bucket_findings(deleted) == [("aws_s3_bucket.app", "versioning.enabled", "regression")]
+
+
 def test_replace_actions_evaluate_before_vs_after() -> None:
     report = _eval(
         [
@@ -198,6 +351,7 @@ def test_cross_resource_update_removing_s3_pab_fires_as_regression() -> None:
                     "actions": ["update"],
                     "before": {
                         "bucket": "example-app",
+                        "versioning": [{"enabled": True}],
                         "tags": {"v": "1"},
                         "server_side_encryption_configuration": [
                             {
@@ -213,6 +367,7 @@ def test_cross_resource_update_removing_s3_pab_fires_as_regression() -> None:
                     },
                     "after": {
                         "bucket": "example-app",
+                        "versioning": [{"enabled": True}],
                         "tags": {"v": "2"},
                         "server_side_encryption_configuration": [
                             {

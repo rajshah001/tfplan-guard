@@ -11,7 +11,10 @@
         "actions": ["create"],
         "before": null,
         "after": {
-          "bucket": "example-secure-logs"
+          "bucket": "example-secure-logs",
+          "versioning": [
+            {"enabled": true}
+          ]
         },
         "after_unknown": {"id": true}
       }

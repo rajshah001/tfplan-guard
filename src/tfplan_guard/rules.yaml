@@ -55,6 +55,20 @@ rules:
       Configure an aws_s3_bucket_server_side_encryption_configuration resource
       with sse_algorithm = "aws:kms" (recommended) or "AES256".
 
+  - id: TFPG-S3-005
+    name: S3VersioningEnabled
+    title: S3 bucket does not have versioning enabled
+    severity: medium
+    resource_types:
+      - aws_s3_bucket
+      - aws_s3_bucket_versioning
+    attribute_path: versioning
+    predicate: s3_versioning
+    remediation: >-
+      Add an aws_s3_bucket_versioning resource with versioning_configuration
+      { status = "Enabled" } (or the deprecated inline versioning { enabled = true })
+      for this bucket.
+
   - id: TFPG-NET-001
     name: SecurityGroupPublicIngress
     title: Security group allows public ingress on non-allowlisted port
