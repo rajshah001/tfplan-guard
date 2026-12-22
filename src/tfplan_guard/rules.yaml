@@ -154,6 +154,7 @@ rules:
       - aws_iam_role_policy
       - aws_iam_user_policy
       - aws_iam_group_policy
+      - aws_iam_role
     attribute_path: policy
     predicate: iam_wildcard_policy
     remediation: >-

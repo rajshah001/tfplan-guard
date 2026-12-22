@@ -75,7 +75,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-CACHE-001` | `high` | `aws_elasticache_replication_group` | `at_rest_encryption_enabled` | ElastiCache replication group must enable encryption at rest |
 | `TFPG-DDB-001` | `medium` | `aws_dynamodb_table` | `server_side_encryption.enabled` | DynamoDB table must enable `server_side_encryption` |
 | `TFPG-EFS-001` | `high` | `aws_efs_file_system`, `aws_efs_mount_target` | `encrypted` / `file_system_id` | EFS file system (and any mount target referencing it) must enable encryption at rest |
-| `TFPG-IAM-001` | `critical` | `aws_iam_policy`, `aws_iam_role_policy`, `aws_iam_user_policy`, `aws_iam_group_policy` | `policy` | IAM policy must not grant `Effect: "Allow"` with both `Action: "*"` and `Resource: "*"` |
+| `TFPG-IAM-001` | `critical` | `aws_iam_policy`, `aws_iam_role_policy`, `aws_iam_user_policy`, `aws_iam_group_policy`, `aws_iam_role` | `policy` / `inline_policy[*].policy` | IAM policy document (managed or `inline_policy`) must not grant `Effect: "Allow"` with both `Action: "*"` and `Resource: "*"` |
 | `TFPG-IAM-002` | `critical` | `aws_iam_role` | `assume_role_policy` | IAM role trust policy must not allow a wildcard `Principal: "*"` |
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
@@ -166,7 +166,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
                 "text": "IAM policy grants wildcard Action '*' on Resource '*'"
               },
               "fullDescription": {
-                "text": "IAM policy grants wildcard Action '*' on Resource '*'. Applies to aws_iam_policy, aws_iam_role_policy, aws_iam_user_policy, aws_iam_group_policy (attribute: policy)."
+                "text": "IAM policy grants wildcard Action '*' on Resource '*'. Applies to aws_iam_policy, aws_iam_role_policy, aws_iam_user_policy, aws_iam_group_policy, aws_iam_role (attribute: policy)."
               },
               "help": {
                 "text": "Remediation: Replace Effect = \"Allow\" statements combining Action = \"*\" and Resource = \"*\" with least-privilege actions and explicit resource ARNs.",
@@ -183,7 +183,8 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
                   "aws_iam_policy",
                   "aws_iam_role_policy",
                   "aws_iam_user_policy",
-                  "aws_iam_group_policy"
+                  "aws_iam_group_policy",
+                  "aws_iam_role"
                 ],
                 "attribute_path": "policy"
               }
