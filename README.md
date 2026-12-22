@@ -72,6 +72,8 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EC2-001` | `high` | `aws_instance` | `metadata_options.http_tokens` | EC2 instance must enforce IMDSv2 (`http_tokens = "required"`) or disable IMDS |
 | `TFPG-EBS-001` | `high` | `aws_ebs_volume` | `encrypted` | EBS volume must enable encryption at rest (`encrypted = true`) |
 | `TFPG-RDS-001` | `high` | `aws_db_instance`, `aws_rds_cluster` | `storage_encrypted` | RDS instance or Aurora cluster must enable storage encryption (`storage_encrypted = true`) |
+| `TFPG-RDS-002` | `high` | `aws_db_instance` | `publicly_accessible` | RDS instance must not be publicly accessible (`publicly_accessible = false`; CIS AWS Foundations 2.3.3) |
+| `TFPG-RDS-003` | `medium` | `aws_db_instance`, `aws_rds_cluster` | `backup_retention_period` | RDS instance or Aurora cluster must retain automated backups for at least 7 days (`backup_retention_period >= 7`; CIS AWS Foundations 2.3.1) |
 | `TFPG-CACHE-001` | `high` | `aws_elasticache_replication_group` | `at_rest_encryption_enabled` | ElastiCache replication group must enable encryption at rest |
 | `TFPG-DDB-001` | `medium` | `aws_dynamodb_table` | `server_side_encryption.enabled` | DynamoDB table must enable `server_side_encryption` |
 | `TFPG-EFS-001` | `high` | `aws_efs_file_system`, `aws_efs_mount_target` | `encrypted` / `file_system_id` | EFS file system (and any mount target referencing it) must enable encryption at rest |
@@ -80,6 +82,8 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
 | `TFPG-CT-001` | `medium` | `aws_cloudtrail` | `enable_log_file_validation` | CloudTrail trail must enable log file validation (`enable_log_file_validation = true`) |
+
+`TFPG-RDS-002` never fires on a value that is unknown at plan time (`after_unknown`), and neither does `TFPG-RDS-003` when an expression derives the value. The AWS provider reports an omitted `backup_retention_period` as unknown as well, so `TFPG-RDS-003` also reads the plan's `configuration` section and fires when the attribute is unknown and not set on the resource, which leaves the provider default. Omitted and `null` attributes are flagged, including on a read replica. The rule does not fire when the attribute is assigned an expression (for example `backup_retention_period = var.retention_days`, even if the variable is `null`) or when the plan has no configuration entry for the resource.
 
 ## Configuration & Accountable Exceptions
 
@@ -226,7 +230,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
             "actions": ["create"],
             "change_status": "created"
           },
-          "ruleIndex": 11
+          "ruleIndex": 13
         }
       ]
     }

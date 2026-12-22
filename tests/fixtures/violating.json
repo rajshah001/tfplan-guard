@@ -109,6 +109,24 @@
       }
     },
     {
+      "address": "aws_db_instance.public",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "public",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "identifier": "example-public",
+          "engine": "postgres",
+          "publicly_accessible": true,
+          "storage_encrypted": true,
+          "backup_retention_period": 7
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_elasticache_replication_group.sessions",
       "mode": "managed",
       "type": "aws_elasticache_replication_group",

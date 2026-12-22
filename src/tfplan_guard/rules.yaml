@@ -108,6 +108,31 @@ rules:
       Set storage_encrypted = true (and optionally configure kms_key_id) on the
       aws_db_instance or aws_rds_cluster resource.
 
+  - id: TFPG-RDS-002
+    name: RdsPubliclyAccessible
+    title: RDS instance is publicly accessible
+    severity: high
+    resource_types:
+      - aws_db_instance
+    attribute_path: publicly_accessible
+    predicate: rds_publicly_accessible
+    remediation: >-
+      Set publicly_accessible = false on the aws_db_instance resource and keep it
+      in private subnets (CIS AWS Foundations Benchmark 2.3.3).
+
+  - id: TFPG-RDS-003
+    name: RdsBackupRetention
+    title: RDS instance or Aurora cluster retains automated backups for fewer than 7 days
+    severity: medium
+    resource_types:
+      - aws_db_instance
+      - aws_rds_cluster
+    attribute_path: backup_retention_period
+    predicate: rds_backup_retention
+    remediation: >-
+      Set backup_retention_period = 7 or higher on the aws_db_instance or
+      aws_rds_cluster resource (CIS AWS Foundations Benchmark 2.3.1).
+
   - id: TFPG-CACHE-001
     name: ElastiCacheAtRestEncryption
     title: ElastiCache replication group is not encrypted at rest

@@ -10,6 +10,7 @@ from typing import Any
 from tfplan_guard.models import PlanParseError
 
 _INDEX_SUFFIX_RE = re.compile(r"\[[^\]]+\]$")
+_INSTANCE_KEY_RE = re.compile(r"\[[^\]]*\]")
 
 
 @dataclass(frozen=True)
@@ -44,20 +45,40 @@ class PlanContext:
         before_resources: dict[str, ResourceSnapshot],
         after_resources: dict[str, ResourceSnapshot],
         config_refs: dict[str, dict[str, list[str]]],
+        configured_attrs: dict[str, frozenset[str]],
     ) -> None:
         self.resource_changes = resource_changes
         self.before_resources = before_resources
         self.after_resources = after_resources
         self.config_refs = config_refs
+        self._configured_attrs = configured_attrs
         self._evaluated_addresses: set[str] = {
             rc.address
             for rc in resource_changes
             if rc.mode == "managed" and ("create" in rc.actions or "update" in rc.actions)
         }
+        self._after_unknown: dict[str, dict[str, Any]] = {
+            rc.address: rc.after_unknown for rc in resource_changes if rc.after_unknown
+        }
 
     def is_evaluated_change(self, address: str) -> bool:
         """Return True if the resource at address is being evaluated (create/update/replace)."""
         return address in self._evaluated_addresses
+
+    def is_unknown_attribute(self, resource_address: str, attribute: str, phase: str) -> bool:
+        """Return True if the attribute's value for this phase is not known at plan time."""
+        if phase != "after":
+            return False
+        return self._after_unknown.get(resource_address, {}).get(attribute) is True
+
+    def is_attribute_unset_in_config(self, resource_address: str, attribute: str) -> bool:
+        """Return True if the resource's configuration entry does not set the attribute.
+
+        Returns False when the plan has no configuration entry for the resource. Instances
+        of a count/for_each resource or module share one configuration entry.
+        """
+        attrs = self._configured_attrs.get(_INSTANCE_KEY_RE.sub("", resource_address))
+        return attrs is not None and attribute not in attrs
 
     def resources_for_phase(self, phase: str) -> dict[str, ResourceSnapshot]:
         return self.before_resources if phase == "before" else self.after_resources
@@ -156,10 +177,24 @@ def _collect_module_resources(
         _collect_module_resources(child, target)
 
 
+def _configured_attribute_names(expressions: Any) -> frozenset[str]:
+    """Names of the attributes a configuration entry sets; a literal null leaves it unset."""
+    if not isinstance(expressions, dict):
+        return frozenset()
+    return frozenset(
+        name
+        for name, expr in expressions.items()
+        if not (
+            isinstance(expr, dict) and "constant_value" in expr and expr["constant_value"] is None
+        )
+    )
+
+
 def _collect_config_refs(
     module: Any,
     prefix: str,
     target: dict[str, dict[str, list[str]]],
+    configured_attrs: dict[str, frozenset[str]],
 ) -> None:
     if not isinstance(module, dict):
         return
@@ -170,6 +205,7 @@ def _collect_config_refs(
         if not isinstance(raw_addr, str):
             continue
         full_addr = f"{prefix}{raw_addr}"
+        configured_attrs[full_addr] = _configured_attribute_names(res.get("expressions"))
         expressions = res.get("expressions")
         if isinstance(expressions, dict):
             attr_map: dict[str, list[str]] = {}
@@ -190,7 +226,7 @@ def _collect_config_refs(
         for call_name, call_body in module_calls.items():
             if isinstance(call_body, dict) and isinstance(call_body.get("module"), dict):
                 child_prefix = f"{prefix}module.{call_name}."
-                _collect_config_refs(call_body["module"], child_prefix, target)
+                _collect_config_refs(call_body["module"], child_prefix, target, configured_attrs)
 
 
 def load_plan_text(text: str, *, source: str = "<stdin>") -> PlanContext:
@@ -300,13 +336,15 @@ def parse_plan_dict(data: Any, *, source: str = "<plan>") -> PlanContext:
                 )
 
     config_refs: dict[str, dict[str, list[str]]] = {}
+    configured_attrs: dict[str, frozenset[str]] = {}
     configuration = data.get("configuration")
     if isinstance(configuration, dict):
-        _collect_config_refs(configuration.get("root_module"), "", config_refs)
+        _collect_config_refs(configuration.get("root_module"), "", config_refs, configured_attrs)
 
     return PlanContext(
         resource_changes=parsed_changes,
         before_resources=before_resources,
         after_resources=after_resources,
         config_refs=config_refs,
+        configured_attrs=configured_attrs,
     )
