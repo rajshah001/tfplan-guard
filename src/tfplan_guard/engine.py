@@ -99,6 +99,7 @@ def evaluate_plan(
             rules_by_type.setdefault(res_type, []).append(rule)
 
     ignore_map = ignores or {}
+    address_patterns = [entry for entry in ignore_map.values() if entry.is_pattern]
     findings: list[Finding] = []
     ignored_findings: list[Finding] = []
     resources_evaluated = 0
@@ -117,6 +118,15 @@ def evaluate_plan(
             if finding is None:
                 continue
             ignore_entry = ignore_map.get((finding.resource_address, finding.rule_id))
+            if ignore_entry is None:
+                ignore_entry = next(
+                    (
+                        entry
+                        for entry in address_patterns
+                        if entry.matches(finding.resource_address, finding.rule_id)
+                    ),
+                    None,
+                )
             if ignore_entry is not None:
                 ignored_findings.append(
                     Finding(
