@@ -648,6 +648,44 @@ def eks_control_plane_logs(
     )
 
 
+def eks_secrets_encryption(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    configs = _as_block_list(values.get("encryption_config"))
+    if not configs:
+        return PredicateViolation(
+            attribute_path="encryption_config",
+            message=(
+                "EKS cluster omits encryption_config; Kubernetes secrets are not "
+                "encrypted with a KMS key."
+            ),
+        )
+    for cfg in configs:
+        if "secrets" not in _as_str_list(cfg.get("resources")):
+            continue
+        # Plan JSON nests the KMS key as provider[].key_arn; accept a flat
+        # provider_key_arn on the element as well.
+        key_arns = [cfg.get("provider_key_arn")]
+        key_arns.extend(p.get("key_arn") for p in _as_block_list(cfg.get("provider")))
+        if any(isinstance(key_arn, str) and key_arn for key_arn in key_arns):
+            return None
+        return PredicateViolation(
+            attribute_path="encryption_config.provider_key_arn",
+            message=(
+                "EKS cluster encryption_config lists 'secrets' without a KMS provider key ARN."
+            ),
+        )
+    return PredicateViolation(
+        attribute_path="encryption_config.resources",
+        message="EKS cluster encryption_config does not list 'secrets' in resources.",
+    )
+
+
 def cloudtrail_log_validation(
     _resource_type: str,
     values: dict[str, Any],
@@ -683,5 +721,6 @@ PREDICATES: dict[str, PredicateFn] = {
     "iam_wildcard_trust_principal": iam_wildcard_trust_principal,
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
+    "eks_secrets_encryption": eks_secrets_encryption,
     "cloudtrail_log_validation": cloudtrail_log_validation,
 }

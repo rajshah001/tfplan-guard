@@ -1,0 +1,35 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_eks_cluster.encrypted_secrets",
+      "mode": "managed",
+      "type": "aws_eks_cluster",
+      "name": "encrypted_secrets",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-encrypted-secrets",
+          "enabled_cluster_log_types": ["api", "audit", "authenticator"],
+          "encryption_config": [
+            {
+              "provider": [
+                {
+                  "key_arn": "arn:aws:kms:us-east-1:111122223333:key/example"
+                }
+              ],
+              "resources": ["secrets"]
+            }
+          ],
+          "vpc_config": [
+            {
+              "endpoint_public_access": true,
+              "public_access_cidrs": ["198.51.100.0/24"]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
