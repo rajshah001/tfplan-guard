@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    # The repository root is what makes Dependabot scan /.github/workflows.
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      # One pull request for all action updates.
+      github-actions:
+        patterns: ["*"]
