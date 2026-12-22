@@ -79,6 +79,16 @@ def _as_str_list(value: Any) -> list[str]:
     return []
 
 
+def _policy_documents(values: dict[str, Any]) -> list[tuple[str, Any]]:
+    """Pair each policy document (standalone `policy` and `inline_policy` blocks) with its path."""
+    documents = [("policy", values.get("policy"))]
+    documents.extend(
+        (f"inline_policy[{idx}].policy", block.get("policy"))
+        for idx, block in enumerate(_as_block_list(values.get("inline_policy")))
+    )
+    return documents
+
+
 def _has_wildcard_principal(principal: Any) -> bool:
     if principal == "*":
         return True
@@ -545,21 +555,22 @@ def iam_wildcard_policy(
     _phase: str,
     _params: dict[str, Any],
 ) -> PredicateViolation | None:
-    doc = _parse_policy_doc(values.get("policy"))
-    if doc is None:
-        return None
-    for stmt in _policy_statements(doc):
-        if str(stmt.get("Effect", "")).lower() != "allow":
+    for attribute_path, raw in _policy_documents(values):
+        doc = _parse_policy_doc(raw)
+        if doc is None:
             continue
-        actions = _as_str_list(stmt.get("Action"))
-        resources = _as_str_list(stmt.get("Resource"))
-        has_wild_action = any(a in ("*", "*:*") for a in actions)
-        has_wild_resource = any(r == "*" for r in resources)
-        if has_wild_action and has_wild_resource:
-            return PredicateViolation(
-                attribute_path="policy",
-                message="IAM policy statement allows Action '*' on Resource '*'.",
-            )
+        for stmt in _policy_statements(doc):
+            if str(stmt.get("Effect", "")).lower() != "allow":
+                continue
+            actions = _as_str_list(stmt.get("Action"))
+            resources = _as_str_list(stmt.get("Resource"))
+            has_wild_action = any(a in ("*", "*:*") for a in actions)
+            has_wild_resource = any(r == "*" for r in resources)
+            if has_wild_action and has_wild_resource:
+                return PredicateViolation(
+                    attribute_path=attribute_path,
+                    message="IAM policy statement allows Action '*' on Resource '*'.",
+                )
     return None
 
 

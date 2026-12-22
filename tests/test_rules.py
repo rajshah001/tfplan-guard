@@ -397,6 +397,149 @@ def test_iam_policy_variants_inline_role_policy_and_deny_statement() -> None:
     assert [f.resource_address for f in report.findings] == ["aws_iam_role_policy.admin_inline"]
 
 
+def _iam_policy(*statements: dict[str, Any]) -> str:
+    return json.dumps({"Version": "2012-10-17", "Statement": list(statements)})
+
+
+_IAM_ADMIN = {"Effect": "Allow", "Action": "*", "Resource": "*"}
+_IAM_EXAMPLE_BUCKET_ARN = "arn:aws:s3:::example-bucket/*"
+_IAM_READER = {
+    "Effect": "Allow",
+    "Action": ["s3:GetObject"],
+    "Resource": _IAM_EXAMPLE_BUCKET_ARN,
+}
+_IAM_SERVICE_TRUST = {
+    "Effect": "Allow",
+    "Principal": {"Service": "ec2.amazonaws.com"},
+    "Action": "sts:AssumeRole",
+}
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [
+        _iam_policy(_IAM_ADMIN),
+        _iam_policy({"Effect": "Allow", "Action": ["*"], "Resource": ["*"]}),
+        json.dumps({"Version": "2012-10-17", "Statement": _IAM_ADMIN}),
+    ],
+    ids=["string-values", "one-item-lists", "single-statement-object"],
+)
+def test_iam_wildcard_policy_scans_role_inline_policy_blocks(policy: str) -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_iam_role.inline_admin",
+                "aws_iam_role",
+                {
+                    # A safe trust policy keeps the finding attributable to the inline policy alone.
+                    "assume_role_policy": _iam_policy(_IAM_SERVICE_TRUST),
+                    "inline_policy": [{"name": "admin", "policy": policy}],
+                },
+            )
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.attribute_path) for f in report.findings] == [
+        ("TFPG-IAM-001", "inline_policy[0].policy")
+    ]
+
+
+def test_iam_wildcard_policy_reports_offending_inline_policy_index() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_iam_role.mixed",
+                "aws_iam_role",
+                {
+                    "assume_role_policy": _iam_policy(_IAM_SERVICE_TRUST),
+                    "inline_policy": [
+                        {"name": "reader", "policy": _iam_policy(_IAM_READER)},
+                        {"name": "admin", "policy": _iam_policy(_IAM_ADMIN)},
+                    ],
+                },
+            )
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.attribute_path) for f in report.findings] == [
+        ("TFPG-IAM-001", "inline_policy[1].policy")
+    ]
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [
+        _iam_policy({"Effect": "Deny", "Action": "*", "Resource": "*"}),
+        _iam_policy({"Effect": "Allow", "NotAction": "*", "Resource": "*"}),
+        _iam_policy({"Effect": "Allow", "Action": "*", "NotResource": _IAM_EXAMPLE_BUCKET_ARN}),
+        _iam_policy({"Effect": "Allow", "Action": "s3:*", "Resource": "*"}),
+        _iam_policy(_IAM_READER),
+        "not json",
+    ],
+    ids=["deny", "not-action", "not-resource", "partial-wildcard", "scoped", "malformed"],
+)
+def test_iam_wildcard_policy_ignores_non_matching_inline_policies(policy: str) -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_iam_role.safe",
+                "aws_iam_role",
+                {
+                    "assume_role_policy": _iam_policy(_IAM_SERVICE_TRUST),
+                    "inline_policy": [{"name": "safe", "policy": policy}],
+                },
+            )
+        ]
+    )
+    assert _evaluate(plan_dict).findings == []
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        # Plan JSON omits a document unknown at plan time (after_unknown marks it instead).
+        {"inline_policy": [{"name": "dynamic"}]},
+        {"inline_policy": [{"name": "dynamic", "policy": None}]},
+        {"inline_policy": []},
+    ],
+    ids=["unknown-policy-omitted", "unknown-policy-null", "no-inline-policies"],
+)
+def test_iam_wildcard_policy_skips_unknown_policy_values(after: dict[str, Any]) -> None:
+    plan_dict = _make_plan([_create_change("aws_iam_role.app", "aws_iam_role", after)])
+    assert _evaluate(plan_dict).findings == []
+
+
+def test_iam_wildcard_policy_inline_policy_update_semantics() -> None:
+    reader = {"name": "reader", "policy": _iam_policy(_IAM_READER)}
+    admin = {"name": "admin", "policy": _iam_policy(_IAM_ADMIN)}
+
+    def _update(
+        before_inline: list[dict[str, Any]], after_inline: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        trust = _iam_policy(_IAM_SERVICE_TRUST)
+        return {
+            "address": "aws_iam_role.app",
+            "mode": "managed",
+            "type": "aws_iam_role",
+            "name": "app",
+            "change": {
+                "actions": ["update"],
+                "before": {"assume_role_policy": trust, "inline_policy": before_inline},
+                "after": {"assume_role_policy": trust, "inline_policy": after_inline},
+            },
+        }
+
+    regression = _evaluate(_make_plan([_update([reader], [reader, admin])]))
+    assert [(f.rule_id, f.change_status) for f in regression.findings] == [
+        ("TFPG-IAM-001", "regression")
+    ]
+    persisting = _evaluate(_make_plan([_update([admin], [admin])]))
+    assert [(f.rule_id, f.change_status) for f in persisting.findings] == [
+        ("TFPG-IAM-001", "persisting")
+    ]
+    assert _evaluate(_make_plan([_update([admin], [reader])])).findings == []
+
+
 def test_eks_missing_vpc_config_and_partial_logs() -> None:
     plan_dict = _make_plan(
         [
