@@ -23,6 +23,7 @@ _PUBLIC_S3_GRANT_URIS = frozenset(
 )
 _PUBLIC_CIDRS = frozenset({"0.0.0.0/0", "::/0"})
 _VALID_S3_SSE_ALGORITHMS = frozenset({"AES256", "aws:kms", "aws:kms:dsse"})
+_RDS_MIN_BACKUP_RETENTION_DAYS = 7
 _PAB_FIELDS = (
     "block_public_acls",
     "block_public_policy",
@@ -456,6 +457,52 @@ def rds_encrypted(
     )
 
 
+def rds_publicly_accessible(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if values.get("publicly_accessible") is True:
+        return PredicateViolation(
+            attribute_path="publicly_accessible",
+            message="RDS instance publicly_accessible is True (expected false).",
+        )
+    return None
+
+
+def rds_backup_retention(
+    resource_type: str,
+    values: dict[str, Any],
+    resource_address: str,
+    plan: PlanContext,
+    phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    # An unknown value violates only when the configuration leaves the attribute unset, which
+    # keeps it at the provider default. A value derived from an expression is never a finding.
+    unknown = plan.is_unknown_attribute(resource_address, "backup_retention_period", phase)
+    if unknown and not plan.is_attribute_unset_in_config(
+        resource_address, "backup_retention_period"
+    ):
+        return None
+    retention = values.get("backup_retention_period")
+    is_number = isinstance(retention, int | float) and not isinstance(retention, bool)
+    if is_number and retention >= _RDS_MIN_BACKUP_RETENTION_DAYS:
+        return None
+    label = "Aurora/RDS cluster" if resource_type == "aws_rds_cluster" else "RDS instance"
+    observed = "unset" if retention is None else repr(retention)
+    return PredicateViolation(
+        attribute_path="backup_retention_period",
+        message=(
+            f"{label} backup_retention_period is {observed} "
+            f"(expected at least {_RDS_MIN_BACKUP_RETENTION_DAYS})."
+        ),
+    )
+
+
 def elasticache_encrypted(
     _resource_type: str,
     values: dict[str, Any],
@@ -676,6 +723,8 @@ PREDICATES: dict[str, PredicateFn] = {
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
     "rds_encrypted": rds_encrypted,
+    "rds_publicly_accessible": rds_publicly_accessible,
+    "rds_backup_retention": rds_backup_retention,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
     "efs_encrypted": efs_encrypted,

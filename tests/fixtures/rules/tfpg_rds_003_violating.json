@@ -1,0 +1,62 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.short_retention",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "short_retention",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "identifier": "example-short-retention",
+          "engine": "postgres",
+          "storage_encrypted": true,
+          "backup_retention_period": 6
+        }
+      }
+    },
+    {
+      "address": "aws_rds_cluster.default_retention",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "default_retention",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-default-retention",
+          "engine": "aurora-postgresql",
+          "storage_encrypted": true
+        },
+        "after_unknown": {
+          "backup_retention_period": true
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_db_instance.short_retention",
+          "expressions": {
+            "identifier": {"constant_value": "example-short-retention"},
+            "engine": {"constant_value": "postgres"},
+            "storage_encrypted": {"constant_value": true},
+            "backup_retention_period": {"constant_value": 6}
+          }
+        },
+        {
+          "address": "aws_rds_cluster.default_retention",
+          "expressions": {
+            "cluster_identifier": {"constant_value": "example-default-retention"},
+            "engine": {"constant_value": "aurora-postgresql"},
+            "storage_encrypted": {"constant_value": true}
+          }
+        }
+      ]
+    }
+  }
+}

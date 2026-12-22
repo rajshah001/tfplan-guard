@@ -1,0 +1,22 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.private",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "private",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "identifier": "example-private",
+          "engine": "postgres",
+          "publicly_accessible": false,
+          "storage_encrypted": true,
+          "backup_retention_period": 7
+        }
+      }
+    }
+  ]
+}

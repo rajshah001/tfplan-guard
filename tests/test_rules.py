@@ -22,13 +22,23 @@ def _make_plan(resource_changes: list[dict[str, Any]], **extra: Any) -> dict[str
     return {"format_version": "1.2", "resource_changes": resource_changes, **extra}
 
 
-def _create_change(address: str, res_type: str, after: dict[str, Any]) -> dict[str, Any]:
+def _create_change(
+    address: str,
+    res_type: str,
+    after: dict[str, Any],
+    after_unknown: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     return {
         "address": address,
         "mode": "managed",
         "type": res_type,
         "name": address.split(".")[-1],
-        "change": {"actions": ["create"], "before": None, "after": after},
+        "change": {
+            "actions": ["create"],
+            "before": None,
+            "after": after,
+            "after_unknown": after_unknown or {},
+        },
     }
 
 
@@ -409,3 +419,199 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def _fired_rds_rule_ids(
+    res_type: str,
+    after: dict[str, Any],
+    after_unknown: dict[str, Any] | None = None,
+    **plan_extra: Any,
+) -> list[str]:
+    """Evaluate an encrypted RDS resource create and return the rule IDs that fired."""
+    change = _create_change(
+        f"{res_type}.db", res_type, {"storage_encrypted": True, **after}, after_unknown
+    )
+    return [f.rule_id for f in _evaluate(_make_plan([change], **plan_extra)).findings]
+
+
+def _config_resource(address: str, expressions: dict[str, Any]) -> dict[str, Any]:
+    """Build one entry of the plan's configuration.root_module.resources."""
+    return {"address": address, "expressions": expressions}
+
+
+# The AWS provider reports an omitted backup_retention_period as unknown at plan time.
+_UNKNOWN_RETENTION = {"backup_retention_period": True}
+# OpenTofu omits an unknown key from change.after; Terraform writes it as null.
+_UNKNOWN_AFTER = [{"backup_retention_period": None}, {}]
+_ENCRYPTED = {"storage_encrypted": {"constant_value": True}}
+
+
+def test_rds_publicly_accessible_fires_only_on_explicit_true() -> None:
+    compliant = {"backup_retention_period": 7}
+
+    assert _fired_rds_rule_ids("aws_db_instance", {**compliant, "publicly_accessible": True}) == [
+        "TFPG-RDS-002"
+    ]
+    assert _fired_rds_rule_ids("aws_db_instance", {**compliant, "publicly_accessible": False}) == []
+
+    # Absent: the provider default (false) is compliant.
+    assert _fired_rds_rule_ids("aws_db_instance", compliant) == []
+
+    # Unknown at plan time, serialized as null (Terraform) or omitted (OpenTofu): never fires.
+    assert (
+        _fired_rds_rule_ids(
+            "aws_db_instance",
+            {**compliant, "publicly_accessible": None},
+            {"publicly_accessible": True},
+        )
+        == []
+    )
+    assert _fired_rds_rule_ids("aws_db_instance", compliant, {"publicly_accessible": True}) == []
+
+    # Still never fires when the configuration omits it: only TFPG-RDS-003 reads the configuration.
+    assert (
+        _fired_rds_rule_ids(
+            "aws_db_instance",
+            compliant,
+            {"publicly_accessible": True},
+            configuration={
+                "root_module": {"resources": [_config_resource("aws_db_instance.db", {})]}
+            },
+        )
+        == []
+    )
+
+
+@pytest.mark.parametrize("res_type", ["aws_db_instance", "aws_rds_cluster"])
+def test_rds_backup_retention_requires_seven_days_for_known_values(res_type: str) -> None:
+    def fired(after: dict[str, Any]) -> list[str]:
+        return _fired_rds_rule_ids(res_type, after)
+
+    assert fired({"backup_retention_period": 7}) == []
+    assert fired({"backup_retention_period": 6}) == ["TFPG-RDS-003"]
+    assert fired({"backup_retention_period": 1}) == ["TFPG-RDS-003"]
+
+    # Absent (omitted or null with no unknown marker): the provider default is below 7.
+    assert fired({}) == ["TFPG-RDS-003"]
+    assert fired({"backup_retention_period": None}) == ["TFPG-RDS-003"]
+
+
+@pytest.mark.parametrize("res_type", ["aws_db_instance", "aws_rds_cluster"])
+def test_rds_backup_retention_never_fires_on_unknown_value_without_a_configuration_entry(
+    res_type: str,
+) -> None:
+    for after in _UNKNOWN_AFTER:
+        # No configuration section at all.
+        assert _fired_rds_rule_ids(res_type, after, _UNKNOWN_RETENTION) == []
+        # A configuration section that has no entry for this resource.
+        assert (
+            _fired_rds_rule_ids(
+                res_type, after, _UNKNOWN_RETENTION, configuration={"root_module": {}}
+            )
+            == []
+        )
+
+
+@pytest.mark.parametrize("after", _UNKNOWN_AFTER, ids=["null", "omitted"])
+@pytest.mark.parametrize("res_type", ["aws_db_instance", "aws_rds_cluster"])
+def test_rds_backup_retention_fires_when_configuration_leaves_the_attribute_unset(
+    res_type: str, after: dict[str, Any]
+) -> None:
+    expressions = dict(_ENCRYPTED)
+    configuration = {
+        "root_module": {"resources": [_config_resource(f"{res_type}.db", expressions)]}
+    }
+
+    def fired() -> list[str]:
+        return _fired_rds_rule_ids(res_type, after, _UNKNOWN_RETENTION, configuration=configuration)
+
+    # An omitted attribute is unknown at plan time and absent from expressions.
+    assert fired() == ["TFPG-RDS-003"]
+
+    # A literal null keeps the provider default, exactly like omitting the attribute.
+    expressions["backup_retention_period"] = {"constant_value": None}
+    assert fired() == ["TFPG-RDS-003"]
+
+
+@pytest.mark.parametrize("after", _UNKNOWN_AFTER, ids=["null", "omitted"])
+def test_rds_backup_retention_passes_when_the_unknown_value_comes_from_an_expression(
+    after: dict[str, Any],
+) -> None:
+    # backup_retention_period = length(aws_db_instance.source.endpoint)
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_db_instance.derived",
+                "aws_db_instance",
+                {"storage_encrypted": True, **after},
+                _UNKNOWN_RETENTION,
+            )
+        ],
+        configuration={
+            "root_module": {
+                "resources": [
+                    _config_resource(
+                        "aws_db_instance.derived",
+                        {
+                            "storage_encrypted": {"constant_value": True},
+                            "backup_retention_period": {
+                                "references": [
+                                    "aws_db_instance.source.endpoint",
+                                    "aws_db_instance.source",
+                                ]
+                            },
+                        },
+                    )
+                ]
+            }
+        },
+    )
+    assert _evaluate(plan_dict).findings == []
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "aws_db_instance.db[0]",
+        'aws_db_instance.db["primary"]',
+        "module.db.aws_db_instance.this",
+        "module.db.aws_db_instance.this[0]",
+        "module.db[0].aws_db_instance.this[0]",
+    ],
+)
+def test_rds_backup_retention_fires_for_module_or_indexed_instances_omitting_retention(
+    address: str,
+) -> None:
+    # count/for_each instances and module instances share one configuration entry.
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                address, "aws_db_instance", {"storage_encrypted": True}, _UNKNOWN_RETENTION
+            )
+        ],
+        configuration={
+            "root_module": {
+                "resources": [_config_resource("aws_db_instance.db", _ENCRYPTED)],
+                "module_calls": {
+                    "db": {
+                        "module": {
+                            "resources": [_config_resource("aws_db_instance.this", _ENCRYPTED)]
+                        }
+                    }
+                },
+            }
+        },
+    )
+    findings = _evaluate(plan_dict).findings
+    assert [(f.rule_id, f.resource_address) for f in findings] == [("TFPG-RDS-003", address)]
+
+
+def test_rds_003_violating_fixture_flags_short_and_omitted_retention() -> None:
+    fixture_path = RULE_FIXTURES_DIR / "tfpg_rds_003_violating.json"
+    plan = load_plan_text(fixture_path.read_text(encoding="utf-8"), source=str(fixture_path))
+    report = evaluate_plan(plan, load_bundled_rules())
+
+    assert [f.resource_address for f in report.findings] == [
+        "aws_db_instance.short_retention",
+        "aws_rds_cluster.default_retention",
+    ]

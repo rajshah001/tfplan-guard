@@ -166,7 +166,9 @@
         "after": {
           "identifier": "example-primary",
           "engine": "postgres",
-          "storage_encrypted": true
+          "publicly_accessible": false,
+          "storage_encrypted": true,
+          "backup_retention_period": 7
         },
         "after_unknown": {"id": true}
       }
@@ -182,7 +184,8 @@
         "after": {
           "cluster_identifier": "example-aurora",
           "engine": "aurora-postgresql",
-          "storage_encrypted": true
+          "storage_encrypted": true,
+          "backup_retention_period": 7
         },
         "after_unknown": {"id": true}
       }
