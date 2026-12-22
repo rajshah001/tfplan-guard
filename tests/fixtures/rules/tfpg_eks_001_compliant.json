@@ -12,6 +12,16 @@
         "after": {
           "name": "example-private-api",
           "enabled_cluster_log_types": ["audit", "authenticator"],
+          "encryption_config": [
+            {
+              "provider": [
+                {
+                  "key_arn": "arn:aws:kms:us-east-1:111122223333:key/example"
+                }
+              ],
+              "resources": ["secrets"]
+            }
+          ],
           "vpc_config": [
             {
               "endpoint_public_access": false,

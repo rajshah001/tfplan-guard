@@ -10,6 +10,7 @@ import pytest
 
 from tfplan_guard.config import load_bundled_rules
 from tfplan_guard.engine import evaluate_plan
+from tfplan_guard.models import Finding
 from tfplan_guard.plan import load_plan_text, parse_plan_dict
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
@@ -403,9 +404,104 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
             _create_change(
                 "aws_eks_cluster.defaults",
                 "aws_eks_cluster",
-                {"name": "defaults-cluster", "enabled_cluster_log_types": ["authenticator"]},
+                {
+                    "name": "defaults-cluster",
+                    "enabled_cluster_log_types": ["authenticator"],
+                    "encryption_config": [
+                        {"provider": [{"key_arn": _EKS_KEY_ARN}], "resources": ["secrets"]}
+                    ],
+                },
             )
         ]
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+_EKS_KEY_ARN = "arn:aws:kms:us-east-1:111122223333:key/example"
+_EKS_CLUSTER_BASE = {
+    "name": "example-eks",
+    "enabled_cluster_log_types": ["api", "audit", "authenticator"],
+    "vpc_config": [{"endpoint_public_access": False}],
+}
+
+
+def _evaluate_eks_cluster(
+    after: dict[str, Any], before: dict[str, Any] | None = None
+) -> list[Finding]:
+    """Evaluate one EKS cluster that is compliant apart from the values it overrides."""
+    change = _create_change(
+        "aws_eks_cluster.test", "aws_eks_cluster", {**_EKS_CLUSTER_BASE, **after}
+    )
+    if before is not None:
+        change["change"].update(actions=["update"], before={**_EKS_CLUSTER_BASE, **before})
+    return _evaluate(_make_plan([change])).findings
+
+
+@pytest.mark.parametrize("after", [{}, {"encryption_config": []}, {"encryption_config": None}])
+def test_eks_secrets_encryption_flags_missing_encryption_config(after: dict[str, Any]) -> None:
+    # terraform/tofu show -json renders an absent encryption_config block as [].
+    findings = _evaluate_eks_cluster(after)
+    assert [(f.rule_id, f.attribute_path) for f in findings] == [
+        ("TFPG-EKS-004", "encryption_config")
+    ]
+
+
+@pytest.mark.parametrize(
+    "encryption_config",
+    [
+        [{"provider": [{"key_arn": _EKS_KEY_ARN}]}],
+        [{"provider": [{"key_arn": _EKS_KEY_ARN}], "resources": []}],
+        [{"provider": [{"key_arn": _EKS_KEY_ARN}], "resources": ["other"]}],
+    ],
+)
+def test_eks_secrets_encryption_flags_config_that_omits_secrets(encryption_config: Any) -> None:
+    findings = _evaluate_eks_cluster({"encryption_config": encryption_config})
+    assert [(f.rule_id, f.attribute_path) for f in findings] == [
+        ("TFPG-EKS-004", "encryption_config.resources")
+    ]
+
+
+@pytest.mark.parametrize(
+    "encryption_config",
+    [
+        [{"resources": ["secrets"]}],
+        [{"provider": [], "resources": ["secrets"]}],
+        [{"provider": [{}], "resources": ["secrets"]}],
+        [{"provider": [{"key_arn": None}], "resources": ["secrets"]}],
+        [{"provider": [{"key_arn": ""}], "resources": ["secrets"]}],
+    ],
+)
+def test_eks_secrets_encryption_flags_secrets_without_provider_key_arn(
+    encryption_config: Any,
+) -> None:
+    # A key_arn unknown at plan time (KMS key created in the same plan) is omitted
+    # from change.after, i.e. "provider": [{}]; the rule fails closed on it.
+    findings = _evaluate_eks_cluster({"encryption_config": encryption_config})
+    assert [(f.rule_id, f.attribute_path) for f in findings] == [
+        ("TFPG-EKS-004", "encryption_config.provider_key_arn")
+    ]
+
+
+@pytest.mark.parametrize(
+    "encryption_config",
+    [
+        # Shape emitted by terraform/tofu show -json for provider { key_arn = ... }.
+        [{"provider": [{"key_arn": _EKS_KEY_ARN}], "resources": ["secrets"]}],
+        [{"provider_key_arn": _EKS_KEY_ARN, "resources": ["secrets"]}],
+    ],
+)
+def test_eks_secrets_encryption_passes_when_secrets_use_a_kms_key(encryption_config: Any) -> None:
+    assert _evaluate_eks_cluster({"encryption_config": encryption_config}) == []
+
+
+def test_eks_secrets_encryption_update_is_persisting_until_remediated() -> None:
+    encrypted = [{"provider": [{"key_arn": _EKS_KEY_ARN}], "resources": ["secrets"]}]
+    unencrypted = {"encryption_config": []}
+
+    # Enabling secrets encryption on an existing cluster remediates the finding.
+    assert _evaluate_eks_cluster({"encryption_config": encrypted}, before=unencrypted) == []
+
+    # An unrelated in-place update leaves the misconfiguration in place.
+    findings = _evaluate_eks_cluster(unencrypted, before=unencrypted)
+    assert [(f.rule_id, f.change_status) for f in findings] == [("TFPG-EKS-004", "persisting")]

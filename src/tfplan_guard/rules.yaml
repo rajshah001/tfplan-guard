@@ -208,3 +208,16 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-EKS-004
+    name: EksSecretsEncryption
+    title: EKS cluster does not encrypt Kubernetes secrets with a KMS key
+    severity: high
+    resource_types:
+      - aws_eks_cluster
+    attribute_path: encryption_config.provider_key_arn
+    predicate: eks_secrets_encryption
+    remediation: >-
+      Add an encryption_config block with resources = ["secrets"] and a
+      provider { key_arn } referencing a customer-managed KMS key on the
+      aws_eks_cluster resource.

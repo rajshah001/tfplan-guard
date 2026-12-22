@@ -235,6 +235,27 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_eks_cluster.no_secrets_encryption",
+      "mode": "managed",
+      "type": "aws_eks_cluster",
+      "name": "no_secrets_encryption",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-no-secrets-encryption",
+          "enabled_cluster_log_types": ["api", "audit", "authenticator"],
+          "encryption_config": [],
+          "vpc_config": [
+            {
+              "endpoint_public_access": false
+            }
+          ]
+        },
+        "after_unknown": {"arn": true}
+      }
     }
   ]
 }
