@@ -409,3 +409,21 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_cloudtrail_multi_region_absent_attribute_violates() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_cloudtrail.implicit_single_region",
+                "aws_cloudtrail",
+                {"name": "example-trail", "enable_log_file_validation": True},
+            )
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [f.rule_id for f in report.findings] == ["TFPG-CT-002"]
+    assert report.findings[0].attribute_path == "is_multi_region_trail"
+    assert report.findings[0].message == (
+        "CloudTrail is_multi_region_trail is None (expected true)."
+    )

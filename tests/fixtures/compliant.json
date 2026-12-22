@@ -314,7 +314,8 @@
         "after": {
           "name": "example-trail",
           "s3_bucket_name": "example-secure-logs",
-          "enable_log_file_validation": true
+          "enable_log_file_validation": true,
+          "is_multi_region_trail": true
         },
         "after_unknown": {"arn": true}
       }
