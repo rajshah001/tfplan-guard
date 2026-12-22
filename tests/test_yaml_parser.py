@@ -62,12 +62,63 @@ def test_parses_json_and_empty_documents() -> None:
     }
 
 
+def test_keeps_apostrophes_literal_in_plain_keys_and_values() -> None:
+    parsed = safe_load(
+        "title: Don't allow public ACLs # note\n"
+        "owner's_rule: yes\n"
+        "it's: 1\n"
+        "escaped: 'Don''t # keep' # gone\n"
+        'double: "a # b" # c\n'
+        "flow: [\"a # b\", 'c # d'] # e\n"
+        "items:\n"
+        "  - it's: fine # ok\n"
+        "  - name: John's # ok\n"
+    )
+    assert parsed == {
+        "title": "Don't allow public ACLs",
+        "owner's_rule": "yes",
+        "it's": 1,
+        "escaped": "Don't # keep",
+        "double": "a # b",
+        "flow": ["a # b", "c # d"],
+        "items": [{"it's": "fine"}, {"name": "John's"}],
+    }
+
+
+def test_quotes_still_delimit_strings_at_token_starts() -> None:
+    parsed = safe_load(
+        '"quoted key": value # comment\n'
+        "empty: '' # comment\n"
+        "singles: ['', \"x\"] # comment\n"
+        'flow_map: {"a": 1} # comment\n'
+        'json_style: {"a":"b # c"} # comment\n'
+        "doubled: 'a''' # comment\n"
+        'escaped: "it\'s \\"q\\" # here" # gone\n'
+        'mixed: it\'s "q" # here\n'
+        "reason: the 'owner's exception # temp\n"
+        "priority: 'the team'' #1 priority' # later\n"
+    )
+    assert parsed == {
+        "quoted key": "value",
+        "empty": "",
+        "singles": ["", "x"],
+        "flow_map": {"a": 1},
+        "json_style": {"a": "b # c"},
+        "doubled": "a'",
+        "escaped": 'it\'s "q" # here',
+        "mixed": 'it\'s "q"',
+        "reason": "the 'owner's exception",
+        "priority": "the team' #1 priority",
+    }
+
+
 @pytest.mark.parametrize(
     "bad_yaml",
     [
         "\tbad_tab: true\n",
         'unclosed: "hello\n',
         "unclosed_single: 'hello\n",
+        "it's: 'unterminated\n",
         "bad_flow: [1, 2\n",
         "bad_map: {a: 1\n",
         "a: 1\n  bad_indent: 2\n",

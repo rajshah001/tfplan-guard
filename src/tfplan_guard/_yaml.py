@@ -36,66 +36,70 @@ def safe_load(text: str) -> Any:
 
 def _strip_inline_comment(text: str) -> str:
     """Strip an unquoted '#' comment from a single YAML line."""
-    in_single = False
-    in_double = False
-    escaped = False
-    for idx, ch in enumerate(text):
-        if in_double:
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                in_double = False
-        elif in_single:
-            if ch == "'":
-                in_single = False
-        else:
-            if ch == '"':
-                in_double = True
-            elif ch == "'":
-                in_single = True
-            elif ch == "#" and (idx == 0 or text[idx - 1].isspace()):
-                return text[:idx].rstrip()
+    length = len(text)
+    idx = 0
+    while idx < length:
+        ch = text[idx]
+        if ch in "'\"" and _opens_quote(text, idx):
+            idx = _closing_quote(text, idx) + 1
+            continue
+        if ch == "#" and (idx == 0 or text[idx - 1].isspace()):
+            return text[:idx].rstrip()
+        idx += 1
     return text.rstrip()
 
 
 def _find_mapping_colon(text: str) -> int:
     """Find the index of the first unquoted ':' followed by whitespace or EOL."""
-    in_single = False
-    in_double = False
-    escaped = False
     depth = 0
     length = len(text)
     idx = 0
     while idx < length:
         ch = text[idx]
-        if in_double:
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                in_double = False
-        elif in_single:
-            if ch == "'":
-                if idx + 1 < length and text[idx + 1] == "'":
-                    idx += 2
-                    continue
-                in_single = False
-        else:
-            if ch == '"':
-                in_double = True
-            elif ch == "'":
-                in_single = True
-            elif ch in "[{":
-                depth += 1
-            elif ch in "]}":
-                depth = max(0, depth - 1)
-            elif ch == ":" and depth == 0 and (idx + 1 == length or text[idx + 1].isspace()):
-                return idx
+        if ch in "'\"" and _opens_quote(text, idx):
+            idx = _closing_quote(text, idx) + 1
+            continue
+        if ch in "[{":
+            depth += 1
+        elif ch in "]}":
+            depth = max(0, depth - 1)
+        elif ch == ":" and depth == 0 and (idx + 1 == length or text[idx + 1].isspace()):
+            return idx
         idx += 1
     return -1
+
+
+def _opens_quote(text: str, idx: int) -> bool:
+    """Return True if the quote at text[idx] starts a string.
+
+    A string opens at line start or just after whitespace, `,`, `[`, `{` or `:`,
+    so an apostrophe inside a plain scalar such as `Don't` is literal.
+    """
+    return idx == 0 or text[idx - 1].isspace() or text[idx - 1] in ",[{:"
+
+
+def _closing_quote(text: str, start: int) -> int:
+    """Return the index of the quote closing the string opened at text[start].
+
+    An unterminated string runs to the end of the line.
+    """
+    quote = text[start]
+    escaped = False
+    length = len(text)
+    idx = start + 1
+    while idx < length:
+        ch = text[idx]
+        if escaped:
+            escaped = False
+        elif quote == '"' and ch == "\\":
+            escaped = True
+        elif ch == quote:
+            if quote == "'" and idx + 1 < length and text[idx + 1] == "'":
+                idx += 1  # '' is an escaped apostrophe
+            else:
+                return idx
+        idx += 1
+    return length - 1
 
 
 def _validate_mapping_key(key: Any, line_no: int) -> None:
