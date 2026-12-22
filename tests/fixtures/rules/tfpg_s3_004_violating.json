@@ -10,7 +10,10 @@
         "actions": ["create"],
         "before": null,
         "after": {
-          "bucket": "example-unencrypted"
+          "bucket": "example-unencrypted",
+          "versioning": [
+            {"enabled": true}
+          ]
         }
       }
     },

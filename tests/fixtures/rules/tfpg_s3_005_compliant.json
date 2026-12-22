@@ -1,0 +1,58 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket.versioned",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "versioned",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-versioned",
+          "versioning": [
+            {"enabled": true}
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.versioned",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "versioned",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-versioned",
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": true
+        }
+      }
+    },
+    {
+      "address": "aws_s3_bucket_server_side_encryption_configuration.versioned",
+      "mode": "managed",
+      "type": "aws_s3_bucket_server_side_encryption_configuration",
+      "name": "versioned",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bucket": "example-versioned",
+          "rule": [
+            {
+              "apply_server_side_encryption_by_default": [
+                {"sse_algorithm": "aws:kms"}
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

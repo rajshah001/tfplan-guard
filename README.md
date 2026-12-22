@@ -68,6 +68,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-S3-002` | `high` | `aws_s3_bucket`, `aws_s3_bucket_acl` | `acl` | S3 bucket must not use public canned ACLs or AllUsers/AuthenticatedUsers grants |
 | `TFPG-S3-003` | `critical` | `aws_s3_bucket`, `aws_s3_bucket_policy` | `policy` | S3 bucket policy must not allow unscoped wildcard `Principal: "*"` |
 | `TFPG-S3-004` | `high` | `aws_s3_bucket`, `aws_s3_bucket_server_side_encryption_configuration` | `server_side_encryption_configuration` | S3 bucket must configure server-side encryption (`AES256`, `aws:kms`, or `aws:kms:dsse`) |
+| `TFPG-S3-005` | `medium` | `aws_s3_bucket`, `aws_s3_bucket_versioning` | `versioning` | S3 bucket must enable versioning through `aws_s3_bucket_versioning` with `status = "Enabled"` or the inline `versioning { enabled = true }` |
 | `TFPG-NET-001` | `high` | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | `ingress.cidr_blocks` | Security group ingress must not expose `0.0.0.0/0` or `::/0` outside `allowed_ports` (default `[80, 443]`) |
 | `TFPG-EC2-001` | `high` | `aws_instance` | `metadata_options.http_tokens` | EC2 instance must enforce IMDSv2 (`http_tokens = "required"`) or disable IMDS |
 | `TFPG-EBS-001` | `high` | `aws_ebs_volume` | `encrypted` | EBS volume must enable encryption at rest (`encrypted = true`) |
@@ -226,7 +227,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
             "actions": ["create"],
             "change_status": "created"
           },
-          "ruleIndex": 11
+          "ruleIndex": 12
         }
       ]
     }

@@ -11,6 +11,9 @@
         "before": null,
         "after": {
           "bucket": "example-no-pab",
+          "versioning": [
+            {"enabled": true}
+          ],
           "server_side_encryption_configuration": [
             {
               "rule": [

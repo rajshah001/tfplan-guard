@@ -91,7 +91,8 @@ class PlanContext:
         companion_type: str,
         phase: str,
     ) -> list[ResourceSnapshot]:
-        """Locate companion S3 resources (public access block, encryption) for a bucket."""
+        """Locate companion S3 resources (public access block, encryption, versioning)
+        for a bucket."""
         bucket_keys = {
             v
             for v in (bucket_values.get("bucket"), bucket_values.get("id"), bucket_address)

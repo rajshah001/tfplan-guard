@@ -220,6 +220,10 @@ def _has_valid_s3_sse_rules(rules_raw: Any) -> bool:
     return False
 
 
+def _has_enabled_s3_versioning(configs_raw: Any) -> bool:
+    return any(block.get("status") == "Enabled" for block in _as_block_list(configs_raw))
+
+
 def s3_encryption(
     resource_type: str,
     values: dict[str, Any],
@@ -267,6 +271,49 @@ def s3_encryption(
         message=(
             f"Associated encryption configuration {companions[0].address} "
             "does not specify a valid sse_algorithm."
+        ),
+    )
+
+
+def s3_versioning(
+    resource_type: str,
+    values: dict[str, Any],
+    resource_address: str,
+    plan: PlanContext,
+    phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if resource_type == "aws_s3_bucket_versioning":
+        if _has_enabled_s3_versioning(values.get("versioning_configuration")):
+            return None
+        return PredicateViolation(
+            attribute_path="versioning_configuration.status",
+            message='S3 bucket versioning configuration does not set status = "Enabled".',
+        )
+
+    # aws_s3_bucket: check deprecated inline configuration first
+    if any(block.get("enabled") is True for block in _as_block_list(values.get("versioning"))):
+        return None
+
+    companions = plan.find_s3_companions(
+        resource_address, values, "aws_s3_bucket_versioning", phase
+    )
+    if any(
+        _has_enabled_s3_versioning(comp.values.get("versioning_configuration"))
+        for comp in companions
+    ):
+        return None
+
+    # Avoid a duplicate on the bucket in the 'after' phase: the evaluated companion
+    # reports the finding itself.
+    if phase == "after" and any(plan.is_evaluated_change(c.address) for c in companions):
+        return None
+
+    return PredicateViolation(
+        attribute_path="versioning.enabled",
+        message=(
+            'S3 bucket has no aws_s3_bucket_versioning resource with status = "Enabled" '
+            "and no inline versioning.enabled = true."
         ),
     )
 
@@ -672,6 +719,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "s3_public_acl": s3_public_acl,
     "s3_public_policy": s3_public_policy,
     "s3_encryption": s3_encryption,
+    "s3_versioning": s3_versioning,
     "security_group_public_ingress": security_group_public_ingress,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,

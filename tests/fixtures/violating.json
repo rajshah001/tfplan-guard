@@ -12,7 +12,10 @@
         "before": null,
         "after": {
           "bucket": "example-unprotected-logs",
-          "acl": "public-read"
+          "acl": "public-read",
+          "versioning": [
+            {"enabled": false}
+          ]
         },
         "after_unknown": {"id": true}
       }

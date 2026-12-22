@@ -103,6 +103,7 @@ def test_s3_pab_linked_via_configuration_references_when_after_bucket_unknown() 
                 "aws_s3_bucket",
                 {
                     "bucket": "example-ref-logs",
+                    "versioning": [{"enabled": True}],
                     "server_side_encryption_configuration": [
                         {
                             "rule": [
@@ -222,6 +223,143 @@ def test_s3_policy_scoped_by_org_id_is_compliant() -> None:
         )
     )
     assert report.findings == []
+
+
+@pytest.mark.parametrize(
+    "after,violates",
+    [
+        ({"bucket": "example-assets"}, True),
+        ({"bucket": "example-assets", "versioning": []}, True),
+        ({"bucket": "example-assets", "versioning": [{"enabled": False}]}, True),
+        ({"bucket": "example-assets", "versioning": [{"enabled": True}]}, False),
+        ({"bucket": "example-assets", "versioning": {"enabled": True}}, False),
+    ],
+    ids=["absent", "empty", "disabled", "enabled", "enabled-single-block"],
+)
+def test_s3_versioning_fires_unless_enabled_is_true(after: dict[str, Any], violates: bool) -> None:
+    report = _evaluate(_make_plan([_create_change("aws_s3_bucket.assets", "aws_s3_bucket", after)]))
+    fired = [f for f in report.findings if f.rule_id == "TFPG-S3-005"]
+    assert bool(fired) is violates
+    if fired:
+        assert fired[0].attribute_path == "versioning.enabled"
+
+
+@pytest.mark.parametrize(
+    "after,violates",
+    [
+        ({"bucket": "example-assets"}, True),
+        ({"bucket": "example-assets", "versioning_configuration": []}, True),
+        ({"bucket": "example-assets", "versioning_configuration": [{"status": "Suspended"}]}, True),
+        (
+            {"bucket": "example-assets", "versioning_configuration": [{"status": "Enabled"}]},
+            False,
+        ),
+        ({"bucket": "example-assets", "versioning_configuration": {"status": "Enabled"}}, False),
+    ],
+    ids=["absent", "empty", "suspended", "enabled", "enabled-single-block"],
+)
+def test_s3_versioning_resource_fires_unless_status_is_enabled(
+    after: dict[str, Any], violates: bool
+) -> None:
+    report = _evaluate(
+        _make_plan(
+            [_create_change("aws_s3_bucket_versioning.assets", "aws_s3_bucket_versioning", after)]
+        )
+    )
+    fired = [f for f in report.findings if f.rule_id == "TFPG-S3-005"]
+    assert bool(fired) is violates
+    if fired:
+        assert fired[0].attribute_path == "versioning_configuration.status"
+
+
+def _dedicated_versioning_plan(status: str) -> dict[str, Any]:
+    # Shapes from a real OpenTofu 1.13 / hashicorp/aws 5.100 create plan: the companion's
+    # bucket is unknown until apply, so only configuration references link it to the bucket.
+    return _make_plan(
+        [
+            {
+                "address": "aws_s3_bucket.dedicated",
+                "mode": "managed",
+                "type": "aws_s3_bucket",
+                "name": "dedicated",
+                "change": {
+                    "actions": ["create"],
+                    "before": None,
+                    "after": {"bucket": "example-dedicated-versioning"},
+                    "after_unknown": {"id": True, "versioning": True},
+                },
+            },
+            {
+                "address": "aws_s3_bucket_versioning.dedicated",
+                "mode": "managed",
+                "type": "aws_s3_bucket_versioning",
+                "name": "dedicated",
+                "change": {
+                    "actions": ["create"],
+                    "before": None,
+                    "after": {"mfa": None, "versioning_configuration": [{"status": status}]},
+                    "after_unknown": {
+                        "bucket": True,
+                        "id": True,
+                        "versioning_configuration": [{"mfa_delete": True}],
+                    },
+                },
+            },
+        ],
+        configuration={
+            "root_module": {
+                "resources": [
+                    {
+                        "address": "aws_s3_bucket_versioning.dedicated",
+                        "expressions": {
+                            "bucket": {
+                                "references": [
+                                    "aws_s3_bucket.dedicated.id",
+                                    "aws_s3_bucket.dedicated",
+                                ]
+                            }
+                        },
+                    }
+                ]
+            }
+        },
+    )
+
+
+def test_s3_versioning_enabled_dedicated_resource_linked_by_reference_passes() -> None:
+    report = _evaluate(_dedicated_versioning_plan("Enabled"))
+    assert [f for f in report.findings if f.rule_id == "TFPG-S3-005"] == []
+
+
+def test_s3_versioning_suspended_dedicated_resource_fires_once_on_the_companion() -> None:
+    report = _evaluate(_dedicated_versioning_plan("Suspended"))
+    fired = [f for f in report.findings if f.rule_id == "TFPG-S3-005"]
+    assert [(f.resource_address, f.attribute_path) for f in fired] == [
+        ("aws_s3_bucket_versioning.dedicated", "versioning_configuration.status")
+    ]
+
+
+def test_s3_versioning_literal_bucket_link_passes_and_unversioned_bucket_fires() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change("aws_s3_bucket.named", "aws_s3_bucket", {"bucket": "example-named"}),
+            _create_change(
+                "aws_s3_bucket_versioning.named",
+                "aws_s3_bucket_versioning",
+                {"bucket": "example-named", "versioning_configuration": [{"status": "Enabled"}]},
+            ),
+            _create_change(
+                "aws_s3_bucket.unversioned", "aws_s3_bucket", {"bucket": "example-unversioned"}
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    fired = [
+        (f.resource_address, f.attribute_path, f.change_status)
+        for f in report.findings
+        if f.rule_id == "TFPG-S3-005"
+    ]
+    assert fired == [("aws_s3_bucket.unversioned", "versioning.enabled", "created")]
 
 
 def test_security_group_variants_and_port_allowlist_edge_cases() -> None:
