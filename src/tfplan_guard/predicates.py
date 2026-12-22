@@ -39,6 +39,8 @@ _SCOPING_CONDITION_KEYS = frozenset(
         "aws:sourcevpce",
     }
 )
+_GITHUB_OIDC_HOST = "token.actions.githubusercontent.com"
+_GITHUB_OIDC_SUB_KEY = f"{_GITHUB_OIDC_HOST}:sub"
 
 
 def _as_block_list(value: Any) -> list[dict[str, Any]]:
@@ -104,6 +106,25 @@ def _has_scoping_condition(stmt: dict[str, Any]) -> bool:
             if isinstance(key, str) and key.lower() in _SCOPING_CONDITION_KEYS:
                 return True
     return False
+
+
+def _trusts_github_actions_oidc(stmt: dict[str, Any]) -> bool:
+    principal = stmt.get("Principal")
+    federated = principal.get("Federated") if isinstance(principal, dict) else None
+    return any(value.endswith(_GITHUB_OIDC_HOST) for value in _as_str_list(federated))
+
+
+def _github_oidc_sub_values(stmt: dict[str, Any]) -> list[str]:
+    cond = stmt.get("Condition")
+    if not isinstance(cond, dict):
+        return []
+    values: list[str] = []
+    for op_map in cond.values():
+        if isinstance(op_map, dict):
+            for cond_key, raw in op_map.items():
+                if isinstance(cond_key, str) and cond_key.lower() == _GITHUB_OIDC_SUB_KEY:
+                    values.extend(_as_str_list(raw))
+    return values
 
 
 def _check_pab_values(values: dict[str, Any]) -> list[str]:
@@ -585,6 +606,37 @@ def iam_wildcard_trust_principal(
     return None
 
 
+def github_actions_oidc_trust_scope(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    doc = _parse_policy_doc(values.get("assume_role_policy"))
+    if doc is None:
+        return None
+    for stmt in _policy_statements(doc):
+        if str(stmt.get("Effect", "")).lower() != "allow":
+            continue
+        if not _trusts_github_actions_oidc(stmt):
+            continue
+        sub_values = _github_oidc_sub_values(stmt)
+        wildcards = [value for value in sub_values if "*" in value]
+        if not sub_values:
+            problem = f"without a '{_GITHUB_OIDC_SUB_KEY}' condition"
+        elif wildcards:
+            problem = f"with a wildcard '{_GITHUB_OIDC_SUB_KEY}' value: {', '.join(wildcards)}"
+        else:
+            continue
+        return PredicateViolation(
+            attribute_path="assume_role_policy",
+            message=f"IAM role trusts GitHub Actions OIDC provider {_GITHUB_OIDC_HOST} {problem}.",
+        )
+    return None
+
+
 def eks_public_endpoint(
     _resource_type: str,
     values: dict[str, Any],
@@ -681,6 +733,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "efs_encrypted": efs_encrypted,
     "iam_wildcard_policy": iam_wildcard_policy,
     "iam_wildcard_trust_principal": iam_wildcard_trust_principal,
+    "github_actions_oidc_trust_scope": github_actions_oidc_trust_scope,
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,

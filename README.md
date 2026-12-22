@@ -77,6 +77,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EFS-001` | `high` | `aws_efs_file_system`, `aws_efs_mount_target` | `encrypted` / `file_system_id` | EFS file system (and any mount target referencing it) must enable encryption at rest |
 | `TFPG-IAM-001` | `critical` | `aws_iam_policy`, `aws_iam_role_policy`, `aws_iam_user_policy`, `aws_iam_group_policy` | `policy` | IAM policy must not grant `Effect: "Allow"` with both `Action: "*"` and `Resource: "*"` |
 | `TFPG-IAM-002` | `critical` | `aws_iam_role` | `assume_role_policy` | IAM role trust policy must not allow a wildcard `Principal: "*"` |
+| `TFPG-IAM-003` | `high` | `aws_iam_role` | `assume_role_policy` | IAM role trusting the GitHub Actions OIDC provider (`token.actions.githubusercontent.com`) must scope the `token.actions.githubusercontent.com:sub` condition and must not use `*` wildcards |
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
 | `TFPG-CT-001` | `medium` | `aws_cloudtrail` | `enable_log_file_validation` | CloudTrail trail must enable log file validation (`enable_log_file_validation = true`) |
@@ -140,7 +141,7 @@ FAIL: 1 violation(s) across 1 resource(s) [high=1] (evaluated=1, ignored=0, fail
 Observed output from `python -m tfplan_guard tests/fixtures/compliant.json`:
 
 ```text
-PASS: No policy violations found (18 resource(s) evaluated).
+PASS: No policy violations found (19 resource(s) evaluated).
 ```
 
 ### SARIF 2.1.0
