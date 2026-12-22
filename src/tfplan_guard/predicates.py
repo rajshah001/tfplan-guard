@@ -667,6 +667,23 @@ def cloudtrail_log_validation(
     )
 
 
+def kms_key_rotation(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    rotation = values.get("enable_key_rotation")
+    if rotation is True or rotation == "true":
+        return None
+    return PredicateViolation(
+        attribute_path="enable_key_rotation",
+        message=f"KMS key enable_key_rotation is {rotation!r} (expected true).",
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +701,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "kms_key_rotation": kms_key_rotation,
 }

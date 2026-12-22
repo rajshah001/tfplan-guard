@@ -80,6 +80,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
 | `TFPG-CT-001` | `medium` | `aws_cloudtrail` | `enable_log_file_validation` | CloudTrail trail must enable log file validation (`enable_log_file_validation = true`) |
+| `TFPG-KMS-001` | `high` | `aws_kms_key` | `enable_key_rotation` | KMS key must enable automatic key rotation (`enable_key_rotation = true`) |
 
 ## Configuration & Accountable Exceptions
 
@@ -140,7 +141,7 @@ FAIL: 1 violation(s) across 1 resource(s) [high=1] (evaluated=1, ignored=0, fail
 Observed output from `python -m tfplan_guard tests/fixtures/compliant.json`:
 
 ```text
-PASS: No policy violations found (18 resource(s) evaluated).
+PASS: No policy violations found (19 resource(s) evaluated).
 ```
 
 ### SARIF 2.1.0

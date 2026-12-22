@@ -318,6 +318,23 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_kms_key.app",
+      "mode": "managed",
+      "type": "aws_kms_key",
+      "name": "app",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": "example-app-key",
+          "key_usage": "ENCRYPT_DECRYPT",
+          "key_spec": "SYMMETRIC_DEFAULT",
+          "enable_key_rotation": true
+        },
+        "after_unknown": {"arn": true, "key_id": true}
+      }
     }
   ]
 }

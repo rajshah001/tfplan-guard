@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-KMS-001
+    name: KmsKeyRotation
+    title: KMS key does not have automatic key rotation enabled
+    severity: high
+    resource_types:
+      - aws_kms_key
+    attribute_path: enable_key_rotation
+    predicate: kms_key_rotation
+    remediation: >-
+      Set enable_key_rotation = true on the aws_kms_key resource so AWS KMS
+      rotates its cryptographic material automatically.
