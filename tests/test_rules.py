@@ -409,3 +409,46 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+@pytest.mark.parametrize(
+    ("after", "violates"),
+    [
+        pytest.param({"description": "example-key"}, True, id="absent"),
+        pytest.param({"enable_key_rotation": False}, True, id="false"),
+        pytest.param({"enable_key_rotation": "false"}, True, id="string-false"),
+        pytest.param({"enable_key_rotation": True}, False, id="true"),
+        pytest.param({"enable_key_rotation": "true"}, False, id="string-true"),
+    ],
+)
+def test_kms_key_rotation_value_truth_table(after: dict[str, Any], violates: bool) -> None:
+    report = _evaluate(_make_plan([_create_change("aws_kms_key.example", "aws_kms_key", after)]))
+    assert bool(report.findings) is violates
+    if violates:
+        finding = report.findings[0]
+        assert finding.rule_id == "TFPG-KMS-001"
+        assert finding.severity == "high"
+        assert finding.attribute_path == "enable_key_rotation"
+
+
+def test_kms_key_rotation_unknown_value_is_not_compliant() -> None:
+    # Terraform renders an unknown value as null in change.after and flags it in after_unknown.
+    plan_dict = _make_plan(
+        [
+            {
+                "address": "aws_kms_key.dynamic",
+                "mode": "managed",
+                "type": "aws_kms_key",
+                "name": "dynamic",
+                "change": {
+                    "actions": ["create"],
+                    "before": None,
+                    "after": {"enable_key_rotation": None},
+                    "after_unknown": {"enable_key_rotation": True},
+                },
+            }
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [f.rule_id for f in report.findings] == ["TFPG-KMS-001"]
+    assert not report.passed
