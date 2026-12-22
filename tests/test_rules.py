@@ -22,13 +22,15 @@ def _make_plan(resource_changes: list[dict[str, Any]], **extra: Any) -> dict[str
     return {"format_version": "1.2", "resource_changes": resource_changes, **extra}
 
 
-def _create_change(address: str, res_type: str, after: dict[str, Any]) -> dict[str, Any]:
+def _create_change(
+    address: str, res_type: str, after: dict[str, Any], **change: Any
+) -> dict[str, Any]:
     return {
         "address": address,
         "mode": "managed",
         "type": res_type,
         "name": address.split(".")[-1],
-        "change": {"actions": ["create"], "before": None, "after": after},
+        "change": {"actions": ["create"], "before": None, "after": after, **change},
     }
 
 
@@ -409,3 +411,44 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+_QUEUE_KMS_RULES = [("aws_sqs_queue", "TFPG-SQS-001"), ("aws_sns_topic", "TFPG-SNS-001")]
+
+
+@pytest.mark.parametrize("resource_type,rule_id", _QUEUE_KMS_RULES)
+@pytest.mark.parametrize("kms_master_key_id", [None, ""])
+def test_queue_kms_encryption_fires_on_null_or_empty_key(
+    resource_type: str, rule_id: str, kms_master_key_id: str | None
+) -> None:
+    report = _evaluate(
+        _make_plan(
+            [
+                _create_change(
+                    f"{resource_type}.unencrypted",
+                    resource_type,
+                    {"name": "example-unencrypted", "kms_master_key_id": kms_master_key_id},
+                )
+            ]
+        )
+    )
+    assert [f.rule_id for f in report.findings] == [rule_id]
+    assert report.findings[0].attribute_path == "kms_master_key_id"
+    assert not report.passed
+
+
+@pytest.mark.parametrize("resource_type,rule_id", _QUEUE_KMS_RULES)
+def test_queue_kms_encryption_skips_key_unknown_until_apply(
+    resource_type: str, rule_id: str
+) -> None:
+    address = f"{resource_type}.pending_key"
+    # Control: a known null key fires.
+    known_null = _create_change(address, resource_type, {"kms_master_key_id": None})
+    assert [f.rule_id for f in _evaluate(_make_plan([known_null])).findings] == [rule_id]
+
+    # Terraform leaves "known after apply" values (e.g. a key created in this plan) out of
+    # change.after and flags them in change.after_unknown.
+    unknown = _create_change(address, resource_type, {}, after_unknown={"kms_master_key_id": True})
+    report = _evaluate(_make_plan([unknown]))
+    assert report.findings == []
+    assert report.passed

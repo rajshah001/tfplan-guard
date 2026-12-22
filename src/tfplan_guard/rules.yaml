@@ -208,3 +208,27 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-SQS-001
+    name: SqsQueueKmsEncryption
+    title: SQS queue is not encrypted with a KMS key
+    severity: medium
+    resource_types:
+      - aws_sqs_queue
+    attribute_path: kms_master_key_id
+    predicate: queue_kms_encryption
+    remediation: >-
+      Set kms_master_key_id to a customer-managed KMS key (ID, ARN, or alias) on the
+      aws_sqs_queue resource.
+
+  - id: TFPG-SNS-001
+    name: SnsTopicKmsEncryption
+    title: SNS topic is not encrypted with a KMS key
+    severity: medium
+    resource_types:
+      - aws_sns_topic
+    attribute_path: kms_master_key_id
+    predicate: queue_kms_encryption
+    remediation: >-
+      Set kms_master_key_id to a customer-managed KMS key (ID, ARN, or alias) on the
+      aws_sns_topic resource.

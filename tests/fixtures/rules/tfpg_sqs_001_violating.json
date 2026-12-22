@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_sqs_queue.unencrypted",
+      "mode": "managed",
+      "type": "aws_sqs_queue",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-queue",
+          "kms_master_key_id": null
+        }
+      }
+    }
+  ]
+}

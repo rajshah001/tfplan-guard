@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_sns_topic.unencrypted",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-topic",
+          "kms_master_key_id": null
+        }
+      }
+    }
+  ]
+}
