@@ -216,6 +216,13 @@ def parse_plan_dict(data: Any, *, source: str = "<plan>") -> PlanContext:
             "(missing 'resource_changes', 'planned_values', and 'format_version')."
         )
 
+    if data.get("errored"):
+        raise PlanParseError(
+            f"Plan ({source}) is incomplete: Terraform/OpenTofu reported 'errored': true, so "
+            "'resource_changes' may be partial. Fix the plan errors and rerun the plan "
+            "before evaluating it."
+        )
+
     raw_changes = data.get("resource_changes")
     if raw_changes is None:
         raw_changes = []
