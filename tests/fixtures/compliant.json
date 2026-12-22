@@ -318,6 +318,36 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_sqs_queue.jobs",
+      "mode": "managed",
+      "type": "aws_sqs_queue",
+      "name": "jobs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-jobs",
+          "kms_master_key_id": "arn:aws:kms:us-east-1:111122223333:key/example"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_sns_topic.alerts",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "alerts",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-alerts",
+          "kms_master_key_id": "arn:aws:kms:us-east-1:111122223333:key/example"
+        },
+        "after_unknown": {"arn": true}
+      }
     }
   ]
 }

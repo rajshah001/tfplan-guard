@@ -667,6 +667,34 @@ def cloudtrail_log_validation(
     )
 
 
+def _is_after_unknown(plan: PlanContext, resource_address: str, attribute: str) -> bool:
+    """Return True if the plan leaves attribute unknown ("known after apply") until apply."""
+    return any(
+        rc.address == resource_address and rc.after_unknown.get(attribute) is True
+        for rc in plan.resource_changes
+    )
+
+
+def queue_kms_encryption(
+    resource_type: str,
+    values: dict[str, Any],
+    resource_address: str,
+    plan: PlanContext,
+    phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    key_id = values.get("kms_master_key_id")
+    if isinstance(key_id, str) and key_id.strip():
+        return None
+    if phase == "after" and _is_after_unknown(plan, resource_address, "kms_master_key_id"):
+        return None
+    label = "SQS queue" if resource_type == "aws_sqs_queue" else "SNS topic"
+    return PredicateViolation(
+        attribute_path="kms_master_key_id",
+        message=f"{label} kms_master_key_id is {key_id!r} (expected a KMS key ID, ARN, or alias).",
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +712,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "queue_kms_encryption": queue_kms_encryption,
 }

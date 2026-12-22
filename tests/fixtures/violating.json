@@ -235,6 +235,36 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_sqs_queue.jobs",
+      "mode": "managed",
+      "type": "aws_sqs_queue",
+      "name": "jobs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-jobs",
+          "kms_master_key_id": null
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_sns_topic.alerts",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "alerts",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-alerts",
+          "kms_master_key_id": null
+        },
+        "after_unknown": {"arn": true}
+      }
     }
   ]
 }
