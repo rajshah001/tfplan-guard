@@ -324,6 +324,53 @@ def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:
     assert [f.resource_address for f in report.findings] == ["aws_instance.missing_opts"]
 
 
+def test_launch_template_imdsv2_reports_launch_template_messages() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change("aws_launch_template.default", "aws_launch_template", {}),
+            _create_change(
+                "aws_launch_template.optional",
+                "aws_launch_template",
+                {"metadata_options": [{"http_endpoint": "enabled", "http_tokens": "optional"}]},
+            ),
+            _create_change(
+                "aws_launch_template.disabled",
+                "aws_launch_template",
+                {"metadata_options": [{"http_endpoint": "disabled", "http_tokens": "optional"}]},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("TFPG-EC2-002", "aws_launch_template.default", "metadata_options.http_tokens"),
+        ("TFPG-EC2-002", "aws_launch_template.optional", "metadata_options.http_tokens"),
+    ]
+    assert [f.message for f in report.findings] == [
+        "EC2 launch template does not configure metadata_options with http_tokens = 'required'.",
+        "EC2 launch template metadata_options.http_tokens is 'optional' (expected 'required').",
+    ]
+
+
+@pytest.mark.parametrize(
+    "values,expected_message",
+    [
+        ({}, "EC2 instance does not configure metadata_options with http_tokens = 'required'."),
+        (
+            {"metadata_options": [{"http_tokens": "optional"}]},
+            "EC2 instance metadata_options.http_tokens is 'optional' (expected 'required').",
+        ),
+    ],
+)
+def test_ec2_imdsv2_messages_are_unchanged_by_shared_lookup(
+    values: dict[str, Any], expected_message: str
+) -> None:
+    plan_dict = _make_plan([_create_change("aws_instance.app", "aws_instance", values)])
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.attribute_path, f.message) for f in report.findings] == [
+        ("TFPG-EC2-001", "metadata_options.http_tokens", expected_message)
+    ]
+
+
 def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
     # Mount target referencing unknown FS ID not present in plan -> fails
     unknown_mt = _make_plan(
