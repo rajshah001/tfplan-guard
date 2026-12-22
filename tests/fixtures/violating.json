@@ -77,6 +77,28 @@
       }
     },
     {
+      "address": "aws_launch_template.app",
+      "mode": "managed",
+      "type": "aws_launch_template",
+      "name": "app",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-app",
+          "image_id": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "metadata_options": [
+            {
+              "http_endpoint": "enabled",
+              "http_tokens": "optional"
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_ebs_volume.data",
       "mode": "managed",
       "type": "aws_ebs_volume",

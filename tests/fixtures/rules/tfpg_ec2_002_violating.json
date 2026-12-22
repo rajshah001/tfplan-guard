@@ -1,0 +1,41 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_launch_template.imds_default",
+      "mode": "managed",
+      "type": "aws_launch_template",
+      "name": "imds_default",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-imds-default",
+          "image_id": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro"
+        }
+      }
+    },
+    {
+      "address": "aws_launch_template.imds_v1",
+      "mode": "managed",
+      "type": "aws_launch_template",
+      "name": "imds_v1",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-imds-v1",
+          "image_id": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "metadata_options": [
+            {
+              "http_endpoint": "enabled",
+              "http_tokens": "optional"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -393,20 +393,13 @@ def security_group_public_ingress(
     return None
 
 
-def ec2_imdsv2(
-    _resource_type: str,
-    values: dict[str, Any],
-    _resource_address: str,
-    _plan: PlanContext,
-    _phase: str,
-    _params: dict[str, Any],
-) -> PredicateViolation | None:
+def _imdsv2_violation(values: dict[str, Any], subject: str) -> PredicateViolation | None:
     blocks = _as_block_list(values.get("metadata_options"))
     if not blocks:
         return PredicateViolation(
             attribute_path="metadata_options.http_tokens",
             message=(
-                "EC2 instance does not configure metadata_options with http_tokens = 'required'."
+                f"{subject} does not configure metadata_options with http_tokens = 'required'."
             ),
         )
     opts = blocks[0]
@@ -417,8 +410,30 @@ def ec2_imdsv2(
         return None
     return PredicateViolation(
         attribute_path="metadata_options.http_tokens",
-        message=f"EC2 instance metadata_options.http_tokens is {tokens!r} (expected 'required').",
+        message=f"{subject} metadata_options.http_tokens is {tokens!r} (expected 'required').",
     )
+
+
+def ec2_imdsv2(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    return _imdsv2_violation(values, "EC2 instance")
+
+
+def launch_template_imdsv2(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    return _imdsv2_violation(values, "EC2 launch template")
 
 
 def ebs_encrypted(
@@ -674,6 +689,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "s3_encryption": s3_encryption,
     "security_group_public_ingress": security_group_public_ingress,
     "ec2_imdsv2": ec2_imdsv2,
+    "launch_template_imdsv2": launch_template_imdsv2,
     "ebs_encrypted": ebs_encrypted,
     "rds_encrypted": rds_encrypted,
     "elasticache_encrypted": elasticache_encrypted,
