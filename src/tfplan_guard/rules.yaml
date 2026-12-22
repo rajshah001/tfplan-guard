@@ -172,6 +172,19 @@ rules:
       Restrict assume_role_policy Principal to explicit AWS account ARNs,
       services, or federated identity providers instead of "*".
 
+  - id: TFPG-IAM-003
+    name: GitHubActionsOidcTrustUnscoped
+    title: IAM role trusts GitHub Actions OIDC without a scoped sub condition
+    severity: high
+    resource_types:
+      - aws_iam_role
+    attribute_path: assume_role_policy
+    predicate: github_actions_oidc_trust_scope
+    remediation: >-
+      Add a Condition on token.actions.githubusercontent.com:sub that pins the
+      trusted repository, ref, or environment with StringEquals (or StringLike
+      without "*" wildcards), e.g. "repo:org/repo:ref:refs/heads/main".
+
   - id: TFPG-EKS-001
     name: EksPublicEndpointUnrestricted
     title: EKS cluster has an unrestricted public API endpoint

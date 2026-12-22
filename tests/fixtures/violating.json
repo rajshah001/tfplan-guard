@@ -199,6 +199,21 @@
       }
     },
     {
+      "address": "aws_iam_role.org_wide_github_actions",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "org_wide_github_actions",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-org-wide-github-actions",
+          "assume_role_policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Federated\":\"arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com\"},\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Condition\":{\"StringLike\":{\"token.actions.githubusercontent.com:sub\":\"repo:example-org/*\"}}}]}"
+        },
+        "after_unknown": {"arn": true}
+      }
+    },
+    {
       "address": "aws_eks_cluster.prod",
       "mode": "managed",
       "type": "aws_eks_cluster",

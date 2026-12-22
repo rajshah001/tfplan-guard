@@ -282,6 +282,21 @@
       }
     },
     {
+      "address": "aws_iam_role.deploy_role",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "deploy_role",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-deploy-role",
+          "assume_role_policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Federated\":\"arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com\"},\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Condition\":{\"StringEquals\":{\"token.actions.githubusercontent.com:aud\":\"sts.amazonaws.com\",\"token.actions.githubusercontent.com:sub\":\"repo:example-org/example-repo:ref:refs/heads/main\"}}}]}"
+        },
+        "after_unknown": {"arn": true}
+      }
+    },
+    {
       "address": "aws_eks_cluster.prod",
       "mode": "managed",
       "type": "aws_eks_cluster",

@@ -397,6 +397,144 @@ def test_iam_policy_variants_inline_role_policy_and_deny_statement() -> None:
     assert [f.resource_address for f in report.findings] == ["aws_iam_role_policy.admin_inline"]
 
 
+def test_github_actions_oidc_trust_scope_edge_cases() -> None:
+    github = "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com"
+    eks = "arn:aws:iam::111122223333:oidc-provider/oidc.eks.us-east-1.amazonaws.com/id/EXAMPLE"
+    sub_key = "token.actions.githubusercontent.com:sub"
+    aud_key = "token.actions.githubusercontent.com:aud"
+
+    def stmt(principal: Any, **extra: Any) -> dict[str, Any]:
+        return {
+            "Effect": "Allow",
+            "Principal": principal,
+            "Action": "sts:AssumeRoleWithWebIdentity",
+            **extra,
+        }
+
+    def role(address: str, statement: dict[str, Any] | list[dict[str, Any]]) -> dict[str, Any]:
+        policy = {"Version": "2012-10-17", "Statement": statement}
+        return _create_change(
+            address,
+            "aws_iam_role",
+            {"name": address.split(".")[-1], "assume_role_policy": json.dumps(policy)},
+        )
+
+    plan_dict = _make_plan(
+        [
+            # Compliant: exact subject pins one repository/ref
+            role(
+                "aws_iam_role.pinned_repo",
+                stmt(
+                    {"Federated": github},
+                    Condition={
+                        "StringEquals": {
+                            sub_key: "repo:org/repo:ref:refs/heads/main",
+                            aud_key: "sts.amazonaws.com",
+                        }
+                    },
+                ),
+            ),
+            # Compliant: bare-host principal with a list of exact subjects
+            role(
+                "aws_iam_role.pinned_list",
+                stmt(
+                    {"Federated": "token.actions.githubusercontent.com"},
+                    Condition={
+                        "StringEquals": {
+                            sub_key: [
+                                "repo:org/repo:environment:prod",
+                                "repo:org/other:ref:refs/tags/v1",
+                            ]
+                        }
+                    },
+                ),
+            ),
+            # Violating: no Condition at all
+            role("aws_iam_role.no_condition", stmt({"Federated": github})),
+            # Violating: Condition scoped only by audience
+            role(
+                "aws_iam_role.aud_only",
+                stmt(
+                    {"Federated": github},
+                    Condition={"StringEquals": {aud_key: "sts.amazonaws.com"}},
+                ),
+            ),
+            # Violating: wildcard subject
+            role(
+                "aws_iam_role.org_wildcard",
+                stmt({"Federated": github}, Condition={"StringLike": {sub_key: "repo:org/*"}}),
+            ),
+            # Violating: wildcard among exact subjects
+            role(
+                "aws_iam_role.mixed_wildcard",
+                stmt(
+                    {"Federated": github},
+                    Condition={
+                        "StringLike": {sub_key: ["repo:org/repo:ref:refs/heads/main", "repo:org/*"]}
+                    },
+                ),
+            ),
+            # Violating: GitHub is one of several trusted providers
+            role("aws_iam_role.mixed_providers", stmt({"Federated": [github, eks]})),
+            # Violating: every statement is checked, not just the first
+            role(
+                "aws_iam_role.second_statement_unscoped",
+                [
+                    stmt(
+                        {"Federated": github},
+                        Condition={"StringEquals": {sub_key: "repo:org/repo:ref:refs/heads/main"}},
+                    ),
+                    stmt({"Federated": github}),
+                ],
+            ),
+            # Compliant: Deny statements are never flagged
+            role(
+                "aws_iam_role.deny_unscoped",
+                {
+                    "Effect": "Deny",
+                    "Principal": {"Federated": github},
+                    "Action": "sts:AssumeRoleWithWebIdentity",
+                },
+            ),
+            # Compliant: other identity providers are out of scope
+            role("aws_iam_role.eks_oidc", stmt({"Federated": eks})),
+            role("aws_iam_role.google_oidc", stmt({"Federated": "accounts.google.com"})),
+            # Compliant: missing, null, and unknown policies cannot be evaluated
+            _create_change("aws_iam_role.no_policy", "aws_iam_role", {"name": "no_policy"}),
+            _create_change(
+                "aws_iam_role.null_policy",
+                "aws_iam_role",
+                {"name": "null_policy", "assume_role_policy": None},
+            ),
+            {
+                "address": "aws_iam_role.unknown_policy",
+                "mode": "managed",
+                "type": "aws_iam_role",
+                "name": "unknown_policy",
+                "change": {
+                    "actions": ["create"],
+                    "before": None,
+                    "after": {"name": "unknown_policy", "assume_role_policy": None},
+                    "after_unknown": {"assume_role_policy": True},
+                },
+            },
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("TFPG-IAM-003", "aws_iam_role.aud_only", "assume_role_policy"),
+        ("TFPG-IAM-003", "aws_iam_role.mixed_providers", "assume_role_policy"),
+        ("TFPG-IAM-003", "aws_iam_role.mixed_wildcard", "assume_role_policy"),
+        ("TFPG-IAM-003", "aws_iam_role.no_condition", "assume_role_policy"),
+        ("TFPG-IAM-003", "aws_iam_role.org_wildcard", "assume_role_policy"),
+        ("TFPG-IAM-003", "aws_iam_role.second_statement_unscoped", "assume_role_policy"),
+    ]
+    assert {f.severity for f in report.findings} == {"high"}
+    messages = {f.resource_address: f.message for f in report.findings}
+    assert "without a" in messages["aws_iam_role.no_condition"]
+    assert "wildcard" in messages["aws_iam_role.org_wildcard"]
+
+
 def test_eks_missing_vpc_config_and_partial_logs() -> None:
     plan_dict = _make_plan(
         [
