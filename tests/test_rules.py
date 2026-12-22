@@ -409,3 +409,72 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_lambda_function_url_auth_update_regression_persisting_and_remediation() -> None:
+    plan_dict = _make_plan(
+        [
+            {
+                "address": "aws_lambda_function_url.locked_down",
+                "mode": "managed",
+                "type": "aws_lambda_function_url",
+                "name": "locked_down",
+                "change": {
+                    "actions": ["update"],
+                    "before": {"authorization_type": "NONE"},
+                    "after": {"authorization_type": "AWS_IAM"},
+                },
+            },
+            {
+                "address": "aws_lambda_function_url.opened_up",
+                "mode": "managed",
+                "type": "aws_lambda_function_url",
+                "name": "opened_up",
+                "change": {
+                    "actions": ["update"],
+                    "before": {"authorization_type": "AWS_IAM"},
+                    "after": {"authorization_type": "NONE"},
+                },
+            },
+            {
+                "address": "aws_lambda_function_url.still_public",
+                "mode": "managed",
+                "type": "aws_lambda_function_url",
+                "name": "still_public",
+                "change": {
+                    "actions": ["update"],
+                    "before": {"authorization_type": "NONE"},
+                    "after": {"authorization_type": "NONE", "invoke_mode": "RESPONSE_STREAM"},
+                },
+            },
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.resource_address, f.change_status) for f in report.findings] == [
+        ("aws_lambda_function_url.opened_up", "regression"),
+        ("aws_lambda_function_url.still_public", "persisting"),
+    ]
+    assert {f.rule_id for f in report.findings} == {"TFPG-LAMBDA-001"}
+    assert {f.attribute_path for f in report.findings} == {"authorization_type"}
+
+
+def test_lambda_function_url_rule_skips_inline_url_block_and_unset_auth() -> None:
+    # Only the standalone aws_lambda_function_url resource is in scope, and an
+    # authorization_type that is unknown at plan time is not flagged.
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_lambda_function.inline_url",
+                "aws_lambda_function",
+                {"function_name": "example-inline", "url": [{"authorization_type": "NONE"}]},
+            ),
+            _create_change(
+                "aws_lambda_function_url.unset_auth",
+                "aws_lambda_function_url",
+                {"function_name": "example-unset"},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert report.resources_evaluated == 2
+    assert report.findings == []

@@ -1,0 +1,37 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_lambda_function_url.iam_only",
+      "mode": "managed",
+      "type": "aws_lambda_function_url",
+      "name": "iam_only",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "function_name": "example-handler",
+          "authorization_type": "AWS_IAM"
+        }
+      }
+    },
+    {
+      "address": "aws_lambda_function_url.unknown_auth",
+      "mode": "managed",
+      "type": "aws_lambda_function_url",
+      "name": "unknown_auth",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "function_name": "example-computed-handler",
+          "authorization_type": null
+        },
+        "after_unknown": {
+          "authorization_type": true,
+          "function_url": true
+        }
+      }
+    }
+  ]
+}

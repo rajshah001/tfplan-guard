@@ -648,6 +648,25 @@ def eks_control_plane_logs(
     )
 
 
+def lambda_function_url_auth(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    auth_type = values.get("authorization_type")
+    if isinstance(auth_type, str) and auth_type.lower() == "none":
+        return PredicateViolation(
+            attribute_path="authorization_type",
+            message=(
+                f"Lambda function URL authorization_type is {auth_type!r} (expected 'AWS_IAM')."
+            ),
+        )
+    return None
+
+
 def cloudtrail_log_validation(
     _resource_type: str,
     values: dict[str, Any],
@@ -683,5 +702,6 @@ PREDICATES: dict[str, PredicateFn] = {
     "iam_wildcard_trust_principal": iam_wildcard_trust_principal,
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
+    "lambda_function_url_auth": lambda_function_url_auth,
     "cloudtrail_log_validation": cloudtrail_log_validation,
 }
