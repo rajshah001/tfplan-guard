@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -91,7 +92,12 @@ class Rule:
 
 @dataclass(frozen=True)
 class IgnoreEntry:
-    """Validated, time-bound, owner-attributed exception for a resource/rule pair."""
+    """Validated, time-bound, owner-attributed exception for a resource/rule pair.
+
+    A config-file entry whose ``resource_address`` contains ``*`` is an address pattern
+    where ``*`` matches any run of characters and every other character is literal.
+    ``--ignore`` CLI entries always match their address literally.
+    """
 
     resource_address: str
     rule_id: str
@@ -99,6 +105,19 @@ class IgnoreEntry:
     expires: date
     reason: str = ""
     source: str = "cli"
+
+    @property
+    def is_pattern(self) -> bool:
+        return self.source.startswith("config") and "*" in self.resource_address
+
+    def matches(self, resource_address: str, rule_id: str) -> bool:
+        """Whether this entry covers a finding with the given resource address and rule ID."""
+        if self.rule_id != rule_id:
+            return False
+        if not self.is_pattern:
+            return self.resource_address == resource_address
+        regex = ".*".join(re.escape(part) for part in self.resource_address.split("*"))
+        return re.fullmatch(regex, resource_address) is not None
 
 
 @dataclass(frozen=True)

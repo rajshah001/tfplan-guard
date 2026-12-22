@@ -356,6 +356,7 @@ def resolve_configuration(
     """Resolve effective rules, fail_on threshold, and validated ignores.
 
     Precedence: CLI flags > --config file > bundled defaults.
+    Config-file addresses containing ``*`` are patterns (see ``IgnoreEntry.matches``).
     """
     bundled = load_bundled_rules()
     known_ids = {r.id for r in bundled}
