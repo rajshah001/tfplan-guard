@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_lambda_function_url.public",
+      "mode": "managed",
+      "type": "aws_lambda_function_url",
+      "name": "public",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "function_name": "example-handler",
+          "authorization_type": "NONE"
+        }
+      }
+    }
+  ]
+}

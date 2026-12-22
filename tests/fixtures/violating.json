@@ -221,6 +221,21 @@
       }
     },
     {
+      "address": "aws_lambda_function_url.public",
+      "mode": "managed",
+      "type": "aws_lambda_function_url",
+      "name": "public",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "function_name": "example-public",
+          "authorization_type": "NONE"
+        },
+        "after_unknown": {"function_url": true}
+      }
+    },
+    {
       "address": "aws_cloudtrail.org",
       "mode": "managed",
       "type": "aws_cloudtrail",

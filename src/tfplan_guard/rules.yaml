@@ -197,6 +197,18 @@ rules:
       Include both "audit" and "authenticator" in enabled_cluster_log_types on
       the aws_eks_cluster resource.
 
+  - id: TFPG-LAMBDA-001
+    name: LambdaFunctionUrlAuthRequired
+    title: Lambda function URL does not require IAM authorization
+    severity: high
+    resource_types:
+      - aws_lambda_function_url
+    attribute_path: authorization_type
+    predicate: lambda_function_url_auth
+    remediation: >-
+      Set authorization_type = "AWS_IAM" on the aws_lambda_function_url resource
+      so that only authenticated IAM principals can invoke it.
+
   - id: TFPG-CT-001
     name: CloudTrailLogFileValidation
     title: CloudTrail log file validation is disabled
