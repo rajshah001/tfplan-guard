@@ -409,3 +409,54 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_apigw_violating_fixture_flags_every_none_variant() -> None:
+    fixture_path = RULE_FIXTURES_DIR / "tfpg_apigw_001_violating.json"
+    plan = load_plan_text(fixture_path.read_text(encoding="utf-8"), source=str(fixture_path))
+    report = evaluate_plan(plan, load_bundled_rules())
+    assert [f.resource_address for f in report.findings] == [
+        "aws_api_gateway_method.explicit_none",
+        "aws_api_gateway_method.implicit_none",
+        "aws_api_gateway_method.lowercase_none",
+    ]
+    assert {f.rule_id for f in report.findings} == {"TFPG-APIGW-001"}
+    assert {f.attribute_path for f in report.findings} == {"authorization"}
+
+
+def test_apigw_method_authorization_fails_closed_for_unknown_or_unrecognized() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_api_gateway_method.mixed_case_none",
+                "aws_api_gateway_method",
+                {"http_method": "GET", "authorization": "None"},
+            ),
+            {
+                # Unknown at plan time: null in 'after' plus an after_unknown marker.
+                "address": "aws_api_gateway_method.unknown_auth",
+                "mode": "managed",
+                "type": "aws_api_gateway_method",
+                "name": "unknown_auth",
+                "change": {
+                    "actions": ["create"],
+                    "before": None,
+                    "after": {"http_method": "GET", "authorization": None},
+                    "after_unknown": {"authorization": True},
+                },
+            },
+            _create_change(
+                "aws_api_gateway_method.unrecognized_auth",
+                "aws_api_gateway_method",
+                {"http_method": "GET", "authorization": "NOT_AN_AUTH_TYPE"},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [f.resource_address for f in report.findings] == [
+        "aws_api_gateway_method.mixed_case_none",
+        "aws_api_gateway_method.unknown_auth",
+        "aws_api_gateway_method.unrecognized_auth",
+    ]
+    assert {f.rule_id for f in report.findings} == {"TFPG-APIGW-001"}
+    assert not report.passed

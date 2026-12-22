@@ -1,0 +1,59 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_api_gateway_method.iam_auth",
+      "mode": "managed",
+      "type": "aws_api_gateway_method",
+      "name": "iam_auth",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "rest_api_id": "example-rest-api",
+          "resource_id": "example-resource",
+          "http_method": "GET",
+          "authorization": "AWS_IAM"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_api_gateway_method.custom_auth",
+      "mode": "managed",
+      "type": "aws_api_gateway_method",
+      "name": "custom_auth",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "rest_api_id": "example-rest-api",
+          "resource_id": "example-resource",
+          "http_method": "POST",
+          "authorization": "CUSTOM",
+          "authorizer_id": "example-request-authorizer"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_api_gateway_method.cognito_auth",
+      "mode": "managed",
+      "type": "aws_api_gateway_method",
+      "name": "cognito_auth",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "rest_api_id": "example-rest-api",
+          "resource_id": "example-resource",
+          "http_method": "PUT",
+          "authorization": "COGNITO_USER_POOLS",
+          "authorizer_id": "example-cognito-authorizer",
+          "authorization_scopes": ["example-api/read"]
+        },
+        "after_unknown": {"id": true}
+      }
+    }
+  ]
+}
