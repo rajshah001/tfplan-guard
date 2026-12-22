@@ -208,3 +208,17 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-APIGW-001
+    name: ApiGatewayMethodAuthorization
+    title: API Gateway method does not require authorization
+    severity: high
+    resource_types:
+      - aws_api_gateway_method
+    attribute_path: authorization
+    predicate: apigateway_method_authorization
+    remediation: >-
+      Set authorization to "AWS_IAM", "CUSTOM", or "COGNITO_USER_POOLS" on the
+      aws_api_gateway_method resource (the last two also require authorizer_id);
+      omitting it defaults to "NONE". For a deliberately public method, use
+      --ignore "aws_api_gateway_method.public=TFPG-APIGW-001,owner=OWNER,expires=YYYY-MM-DD,reason=REASON".

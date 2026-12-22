@@ -39,6 +39,7 @@ _SCOPING_CONDITION_KEYS = frozenset(
         "aws:sourcevpce",
     }
 )
+_APIGW_METHOD_AUTHORIZED_MODES = frozenset({"AWS_IAM", "CUSTOM", "COGNITO_USER_POOLS"})
 
 
 def _as_block_list(value: Any) -> list[dict[str, Any]]:
@@ -667,6 +668,34 @@ def cloudtrail_log_validation(
     )
 
 
+def apigateway_method_authorization(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    authorization = values.get("authorization")
+    if authorization is None:
+        return PredicateViolation(
+            attribute_path="authorization",
+            message=(
+                "API Gateway method authorization is unset or unknown at plan time "
+                "(omitting it defaults to 'NONE')."
+            ),
+        )
+    if isinstance(authorization, str) and authorization.upper() in _APIGW_METHOD_AUTHORIZED_MODES:
+        return None
+    return PredicateViolation(
+        attribute_path="authorization",
+        message=(
+            "API Gateway method authorization is "
+            f"{authorization!r} (expected AWS_IAM, CUSTOM, or COGNITO_USER_POOLS)."
+        ),
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +713,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "apigateway_method_authorization": apigateway_method_authorization,
 }

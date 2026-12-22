@@ -318,6 +318,23 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_api_gateway_method.secure",
+      "mode": "managed",
+      "type": "aws_api_gateway_method",
+      "name": "secure",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "rest_api_id": "example-rest-api",
+          "resource_id": "example-resource",
+          "http_method": "GET",
+          "authorization": "AWS_IAM"
+        },
+        "after_unknown": {"id": true}
+      }
     }
   ]
 }

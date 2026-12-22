@@ -1,0 +1,55 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_api_gateway_method.explicit_none",
+      "mode": "managed",
+      "type": "aws_api_gateway_method",
+      "name": "explicit_none",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "rest_api_id": "example-rest-api",
+          "resource_id": "example-resource",
+          "http_method": "GET",
+          "authorization": "NONE"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_api_gateway_method.lowercase_none",
+      "mode": "managed",
+      "type": "aws_api_gateway_method",
+      "name": "lowercase_none",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "rest_api_id": "example-rest-api",
+          "resource_id": "example-resource",
+          "http_method": "POST",
+          "authorization": "none"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_api_gateway_method.implicit_none",
+      "mode": "managed",
+      "type": "aws_api_gateway_method",
+      "name": "implicit_none",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "rest_api_id": "example-rest-api",
+          "resource_id": "example-resource",
+          "http_method": "DELETE"
+        },
+        "after_unknown": {"id": true}
+      }
+    }
+  ]
+}

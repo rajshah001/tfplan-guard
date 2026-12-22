@@ -235,6 +235,23 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_api_gateway_method.public",
+      "mode": "managed",
+      "type": "aws_api_gateway_method",
+      "name": "public",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "rest_api_id": "example-rest-api",
+          "resource_id": "example-resource",
+          "http_method": "GET",
+          "authorization": "NONE"
+        },
+        "after_unknown": {"id": true}
+      }
     }
   ]
 }
