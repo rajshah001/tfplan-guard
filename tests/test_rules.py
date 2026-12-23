@@ -43,6 +43,12 @@ def _evaluate(plan_dict: dict[str, Any], *, params_override: dict[str, Any] | No
     return evaluate_plan(plan, rules)
 
 
+def _evaluate_fixture(fixture_name: str):
+    fixture_path = RULE_FIXTURES_DIR / fixture_name
+    plan = load_plan_text(fixture_path.read_text(encoding="utf-8"), source=str(fixture_path))
+    return evaluate_plan(plan, load_bundled_rules())
+
+
 @pytest.mark.parametrize("rule_id", ALL_RULE_IDS)
 def test_rule_violating_fixture_fires_expected_rule(rule_id: str) -> None:
     slug = rule_id.lower().replace("-", "_")
@@ -409,3 +415,42 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_redshift_public_access_fixture_pair_reports_rule_address_and_severity() -> None:
+    violating = _evaluate_fixture("tfpg_redshift_002_violating.json")
+    assert [(f.rule_id, f.resource_address, f.severity) for f in violating.findings] == [
+        ("TFPG-REDSHIFT-002", "aws_redshift_cluster.public", "high")
+    ]
+    assert violating.findings[0].attribute_path == "publicly_accessible"
+    assert not violating.passed
+
+    compliant = _evaluate_fixture("tfpg_redshift_002_compliant.json")
+    assert compliant.findings == []
+    assert compliant.resources_evaluated == 2
+    assert compliant.passed
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(False, id="false"),
+        pytest.param(None, id="null"),
+        pytest.param("true", id="string-true"),
+        pytest.param(1, id="int-one"),
+    ],
+)
+def test_redshift_public_access_only_exact_true_violates(value: Any) -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_redshift_cluster.candidate",
+                "aws_redshift_cluster",
+                {"publicly_accessible": value},
+            )
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert report.findings == []
+    assert report.resources_evaluated == 1
+    assert report.passed
