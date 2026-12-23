@@ -145,6 +145,19 @@ rules:
       Set encrypted = true on the aws_efs_file_system referenced by the
       aws_efs_mount_target.
 
+  - id: TFPG-ES-001
+    name: OpensearchEncryptionAtRest
+    title: OpenSearch domain does not enable encryption at rest
+    severity: high
+    resource_types:
+      - aws_opensearch_domain
+      - aws_elasticsearch_domain
+    attribute_path: encrypt_at_rest.enabled
+    predicate: opensearch_encrypted
+    remediation: >-
+      Add encrypt_at_rest { enabled = true } (optionally with kms_key_id) to the
+      aws_opensearch_domain or legacy aws_elasticsearch_domain resource.
+
   - id: TFPG-IAM-001
     name: IamWildcardPolicy
     title: IAM policy grants wildcard Action '*' on Resource '*'

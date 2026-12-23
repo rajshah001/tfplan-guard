@@ -252,6 +252,27 @@
       }
     },
     {
+      "address": "aws_opensearch_domain.search",
+      "mode": "managed",
+      "type": "aws_opensearch_domain",
+      "name": "search",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "domain_name": "example-search",
+          "engine_version": "OpenSearch_2.11",
+          "encrypt_at_rest": [
+            {
+              "enabled": true,
+              "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/example"
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_iam_policy.scoped_reader",
       "mode": "managed",
       "type": "aws_iam_policy",
