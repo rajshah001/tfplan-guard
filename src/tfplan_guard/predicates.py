@@ -537,6 +537,32 @@ def efs_encrypted(
     )
 
 
+def ecs_privileged_container(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    raw = values.get("container_definitions")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            return None
+    for idx, container in enumerate(_as_block_list(raw)):
+        if container.get("privileged") is True:
+            return PredicateViolation(
+                attribute_path=f"container_definitions[{idx}].privileged",
+                message=(
+                    f"ECS task definition container {container.get('name', idx)!r} "
+                    "runs with privileged = true."
+                ),
+            )
+    return None
+
+
 def iam_wildcard_policy(
     _resource_type: str,
     values: dict[str, Any],
@@ -679,6 +705,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
     "efs_encrypted": efs_encrypted,
+    "ecs_privileged_container": ecs_privileged_container,
     "iam_wildcard_policy": iam_wildcard_policy,
     "iam_wildcard_trust_principal": iam_wildcard_trust_principal,
     "eks_public_endpoint": eks_public_endpoint,
