@@ -1,0 +1,22 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ecs_service.exec_enabled",
+      "mode": "managed",
+      "type": "aws_ecs_service",
+      "name": "exec_enabled",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-exec-enabled",
+          "cluster": "example-cluster",
+          "task_definition": "example-app",
+          "desired_count": 2,
+          "enable_execute_command": true
+        }
+      }
+    }
+  ]
+}

@@ -409,3 +409,53 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+@pytest.mark.parametrize(
+    "after_values, fires",
+    [
+        ({"enable_execute_command": True}, True),
+        ({"enable_execute_command": False}, False),
+        ({}, False),
+        ({"enable_execute_command": None}, False),
+        ({"enable_execute_command": "true"}, False),
+        ({"enable_execute_command": 1}, False),
+    ],
+)
+def test_ecs_exec_disabled_fires_only_when_value_is_boolean_true(
+    after_values: dict[str, Any], fires: bool
+) -> None:
+    plan_dict = _make_plan([_create_change("aws_ecs_service.app", "aws_ecs_service", after_values)])
+    report = _evaluate(plan_dict)
+    assert report.resources_evaluated == 1
+    assert [f.rule_id for f in report.findings] == (["TFPG-ECS-005"] if fires else [])
+    assert report.passed is (not fires)
+
+
+def test_ecs_exec_turned_on_by_update_fires_as_regression() -> None:
+    def _update(address: str, before: bool, after: bool) -> dict[str, Any]:
+        return {
+            "address": address,
+            "mode": "managed",
+            "type": "aws_ecs_service",
+            "name": address.split(".")[-1],
+            "change": {
+                "actions": ["update"],
+                "before": {"enable_execute_command": before},
+                "after": {"enable_execute_command": after},
+            },
+        }
+
+    report = _evaluate(
+        _make_plan(
+            [
+                _update("aws_ecs_service.turned_on", False, True),
+                _update("aws_ecs_service.left_on", True, True),
+                _update("aws_ecs_service.turned_off", True, False),
+            ]
+        )
+    )
+    assert [(f.resource_address, f.change_status) for f in report.findings] == [
+        ("aws_ecs_service.left_on", "persisting"),
+        ("aws_ecs_service.turned_on", "regression"),
+    ]

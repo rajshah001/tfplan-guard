@@ -145,6 +145,18 @@ rules:
       Set encrypted = true on the aws_efs_file_system referenced by the
       aws_efs_mount_target.
 
+  - id: TFPG-ECS-005
+    name: EcsExecDisabled
+    title: ECS service enables ECS Exec
+    severity: high
+    resource_types:
+      - aws_ecs_service
+    attribute_path: enable_execute_command
+    predicate: ecs_exec_disabled
+    remediation: >-
+      Remove enable_execute_command = true (or set it to false) on the
+      aws_ecs_service resource so ECS Exec cannot open a shell in running tasks.
+
   - id: TFPG-IAM-001
     name: IamWildcardPolicy
     title: IAM policy grants wildcard Action '*' on Resource '*'
