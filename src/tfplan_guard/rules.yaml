@@ -95,6 +95,18 @@ rules:
       Set encrypted = true (and optionally specify a customer-managed kms_key_id)
       on the aws_ebs_volume resource.
 
+  - id: TFPG-DOCDB-001
+    name: DocDbStorageEncrypted
+    title: DocumentDB cluster storage is not encrypted
+    severity: high
+    resource_types:
+      - aws_docdb_cluster
+    attribute_path: storage_encrypted
+    predicate: docdb_storage_encrypted
+    remediation: >-
+      Set storage_encrypted = true (and optionally configure kms_key_id) on the
+      aws_docdb_cluster resource.
+
   - id: TFPG-RDS-001
     name: RdsStorageEncrypted
     title: RDS instance or Aurora cluster storage is not encrypted

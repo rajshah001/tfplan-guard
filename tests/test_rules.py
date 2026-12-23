@@ -324,6 +324,38 @@ def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:
     assert [f.resource_address for f in report.findings] == ["aws_instance.missing_opts"]
 
 
+def test_docdb_storage_encrypted_fails_only_on_explicit_false() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_docdb_cluster.unencrypted",
+                "aws_docdb_cluster",
+                {"cluster_identifier": "example-docdb", "storage_encrypted": False},
+            ),
+            _create_change(
+                "aws_docdb_cluster.encrypted",
+                "aws_docdb_cluster",
+                {"cluster_identifier": "example-docdb-encrypted", "storage_encrypted": True},
+            ),
+            # show -json encodes an omitted (non-computed) attribute as an explicit null
+            _create_change(
+                "aws_docdb_cluster.omitted",
+                "aws_docdb_cluster",
+                {"cluster_identifier": "example-docdb-omitted", "storage_encrypted": None},
+            ),
+            _create_change(
+                "aws_docdb_cluster.attribute_absent",
+                "aws_docdb_cluster",
+                {"cluster_identifier": "example-docdb-absent"},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [
+        (f.rule_id, f.severity, f.resource_address, f.attribute_path) for f in report.findings
+    ] == [("TFPG-DOCDB-001", "high", "aws_docdb_cluster.unencrypted", "storage_encrypted")]
+
+
 def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
     # Mount target referencing unknown FS ID not present in plan -> fails
     unknown_mt = _make_plan(

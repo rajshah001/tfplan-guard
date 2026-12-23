@@ -1,0 +1,35 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_docdb_cluster.encrypted",
+      "mode": "managed",
+      "type": "aws_docdb_cluster",
+      "name": "encrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-docdb",
+          "engine": "docdb",
+          "storage_encrypted": true
+        }
+      }
+    },
+    {
+      "address": "aws_docdb_cluster.omitted",
+      "mode": "managed",
+      "type": "aws_docdb_cluster",
+      "name": "omitted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-docdb-omitted",
+          "engine": "docdb",
+          "storage_encrypted": null
+        }
+      }
+    }
+  ]
+}

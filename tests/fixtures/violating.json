@@ -93,6 +93,22 @@
       }
     },
     {
+      "address": "aws_docdb_cluster.appdata",
+      "mode": "managed",
+      "type": "aws_docdb_cluster",
+      "name": "appdata",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-docdb",
+          "engine": "docdb",
+          "storage_encrypted": false
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_rds_cluster.aurora",
       "mode": "managed",
       "type": "aws_rds_cluster",
