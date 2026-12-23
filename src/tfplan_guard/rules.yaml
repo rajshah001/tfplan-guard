@@ -120,6 +120,18 @@ rules:
       Set at_rest_encryption_enabled = true on the
       aws_elasticache_replication_group resource.
 
+  - id: TFPG-CACHE-002
+    name: ElastiCacheInTransitEncryption
+    title: ElastiCache replication group is not encrypted in transit
+    severity: high
+    resource_types:
+      - aws_elasticache_replication_group
+    attribute_path: transit_encryption_enabled
+    predicate: elasticache_transit_encrypted
+    remediation: >-
+      Set transit_encryption_enabled = true on the
+      aws_elasticache_replication_group resource.
+
   - id: TFPG-DDB-001
     name: DynamoDbServerSideEncryption
     title: DynamoDB table does not enable server-side encryption

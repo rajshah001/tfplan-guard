@@ -197,7 +197,8 @@
         "before": null,
         "after": {
           "replication_group_id": "example-sessions",
-          "at_rest_encryption_enabled": true
+          "at_rest_encryption_enabled": true,
+          "transit_encryption_enabled": true
         },
         "after_unknown": {"id": true}
       }

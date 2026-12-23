@@ -475,6 +475,25 @@ def elasticache_encrypted(
     )
 
 
+def elasticache_transit_encrypted(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if values.get("transit_encryption_enabled") is True:
+        return None
+    return PredicateViolation(
+        attribute_path="transit_encryption_enabled",
+        message=(
+            "ElastiCache replication group transit_encryption_enabled is "
+            f"{values.get('transit_encryption_enabled')!r} (expected true)."
+        ),
+    )
+
+
 def dynamodb_encrypted(
     _resource_type: str,
     values: dict[str, Any],
@@ -677,6 +696,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "ebs_encrypted": ebs_encrypted,
     "rds_encrypted": rds_encrypted,
     "elasticache_encrypted": elasticache_encrypted,
+    "elasticache_transit_encrypted": elasticache_transit_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
     "efs_encrypted": efs_encrypted,
     "iam_wildcard_policy": iam_wildcard_policy,
