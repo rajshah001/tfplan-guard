@@ -1,0 +1,87 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_lambda_permission.service_invoke",
+      "mode": "managed",
+      "type": "aws_lambda_permission",
+      "name": "service_invoke",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "statement_id": "AllowEventBridgeInvoke",
+          "action": "lambda:InvokeFunction",
+          "function_name": "arn:aws:lambda:us-east-1:111122223333:function:example-handler",
+          "principal": "events.amazonaws.com"
+        }
+      }
+    },
+    {
+      "address": "aws_lambda_permission.account_invoke",
+      "mode": "managed",
+      "type": "aws_lambda_permission",
+      "name": "account_invoke",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "statement_id": "AllowAccountInvoke",
+          "action": "lambda:InvokeFunction",
+          "function_name": "arn:aws:lambda:us-east-1:111122223333:function:example-handler",
+          "principal": "111122223333"
+        }
+      }
+    },
+    {
+      "address": "aws_lambda_permission.root_invoke",
+      "mode": "managed",
+      "type": "aws_lambda_permission",
+      "name": "root_invoke",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "statement_id": "AllowRootInvoke",
+          "action": "lambda:InvokeFunction",
+          "function_name": "arn:aws:lambda:us-east-1:111122223333:function:example-handler",
+          "principal": "arn:aws:iam::111122223333:root"
+        }
+      }
+    },
+    {
+      "address": "aws_lambda_permission.source_arn_invoke",
+      "mode": "managed",
+      "type": "aws_lambda_permission",
+      "name": "source_arn_invoke",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "statement_id": "AllowApiGatewayInvoke",
+          "action": "lambda:InvokeFunction",
+          "function_name": "arn:aws:lambda:us-east-1:111122223333:function:example-handler",
+          "principal": "*",
+          "source_arn": "arn:aws:execute-api:us-east-1:111122223333:abc123/*/GET/"
+        }
+      }
+    },
+    {
+      "address": "aws_lambda_permission.source_account_invoke",
+      "mode": "managed",
+      "type": "aws_lambda_permission",
+      "name": "source_account_invoke",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "statement_id": "AllowAccountScopedInvoke",
+          "action": "lambda:InvokeFunction",
+          "function_name": "arn:aws:lambda:us-east-1:111122223333:function:example-handler",
+          "principal": "*",
+          "source_account": "111122223333"
+        }
+      }
+    }
+  ]
+}

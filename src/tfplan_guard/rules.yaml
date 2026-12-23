@@ -208,3 +208,16 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-LAMBDA-003
+    name: LambdaPublicPermission
+    title: Lambda permission allows public access to a function
+    severity: high
+    resource_types:
+      - aws_lambda_permission
+    attribute_path: principal
+    predicate: lambda_public_permission
+    remediation: >-
+      Restrict principal to an explicit service principal, AWS account ID, or ARN,
+      or keep principal = "*" only alongside source_arn or source_account so that
+      only the intended caller can invoke the function.

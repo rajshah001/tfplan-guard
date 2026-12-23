@@ -667,6 +667,30 @@ def cloudtrail_log_validation(
     )
 
 
+def lambda_public_permission(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if not _has_wildcard_principal(values.get("principal")):
+        return None
+    # Unset optional attributes arrive as null or "" (or are omitted) in plan JSON.
+    for key in ("source_arn", "source_account"):
+        source = values.get(key)
+        if isinstance(source, str) and source:
+            return None
+    return PredicateViolation(
+        attribute_path="principal",
+        message=(
+            "Lambda permission allows public access with wildcard principal '*' and "
+            "neither source_arn nor source_account set."
+        ),
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +708,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "lambda_public_permission": lambda_public_permission,
 }

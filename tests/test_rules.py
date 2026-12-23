@@ -409,3 +409,125 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_lambda_permission_only_unscoped_wildcard_principal_fires() -> None:
+    def permission(address: str, after: dict[str, Any]) -> dict[str, Any]:
+        return _create_change(address, "aws_lambda_permission", after)
+
+    plan_dict = _make_plan(
+        [
+            permission("aws_lambda_permission.service", {"principal": "events.amazonaws.com"}),
+            permission("aws_lambda_permission.account", {"principal": "111122223333"}),
+            permission(
+                "aws_lambda_permission.arn",
+                {"principal": "arn:aws:iam::111122223333:root"},
+            ),
+            # Only the bare "*" is public; ARN principals are not pattern-matched
+            permission(
+                "aws_lambda_permission.arn_with_wildcard",
+                {"principal": "arn:aws:iam::111122223333:role/*"},
+            ),
+            permission(
+                "aws_lambda_permission.scoped_arn",
+                {
+                    "principal": "*",
+                    "source_arn": "arn:aws:execute-api:us-east-1:111122223333:abc123/*/GET/",
+                },
+            ),
+            permission(
+                "aws_lambda_permission.scoped_account",
+                {"principal": "*", "source_account": "111122223333"},
+            ),
+            # Unset optional attributes arrive as null, or are omitted, in plan JSON
+            permission(
+                "aws_lambda_permission.null_sources",
+                {"principal": "*", "source_arn": None, "source_account": None},
+            ),
+            permission("aws_lambda_permission.no_sources", {"principal": "*"}),
+            permission(
+                "aws_lambda_permission.blank_sources",
+                {"principal": "*", "source_arn": "", "source_account": ""},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert {f.resource_address for f in report.findings} == {
+        "aws_lambda_permission.null_sources",
+        "aws_lambda_permission.no_sources",
+        "aws_lambda_permission.blank_sources",
+    }
+    assert {f.rule_id for f in report.findings} == {"TFPG-LAMBDA-003"}
+    assert {f.attribute_path for f in report.findings} == {"principal"}
+    assert all(
+        "source_arn" in f.remediation and "source_account" in f.remediation for f in report.findings
+    )
+
+
+def test_lambda_public_permission_blocks_at_high_severity() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_lambda_permission.public", "aws_lambda_permission", {"principal": "*"}
+            )
+        ]
+    )
+    rules = load_bundled_rules()
+    assert not evaluate_plan(parse_plan_dict(plan_dict), rules, fail_on="high").passed
+    assert evaluate_plan(parse_plan_dict(plan_dict), rules, fail_on="critical").passed
+
+
+def test_lambda_permission_change_status_follows_before_vs_after() -> None:
+    def change(
+        address: str,
+        actions: list[str],
+        before: dict[str, Any] | None,
+        after: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        return {
+            "address": address,
+            "mode": "managed",
+            "type": "aws_lambda_permission",
+            "name": address.split(".")[-1],
+            "change": {"actions": actions, "before": before, "after": after},
+        }
+
+    report = _evaluate(
+        _make_plan(
+            [
+                # principal is ForceNew: widening it to "*" replaces the resource
+                change(
+                    "aws_lambda_permission.widened",
+                    ["delete", "create"],
+                    {"principal": "apigateway.amazonaws.com"},
+                    {"principal": "*"},
+                ),
+                change(
+                    "aws_lambda_permission.unscoped",
+                    ["delete", "create"],
+                    {"principal": "*", "source_account": "111122223333"},
+                    {"principal": "*"},
+                ),
+                change(
+                    "aws_lambda_permission.persisting",
+                    ["update"],
+                    {"principal": "*", "revision_id": "1"},
+                    {"principal": "*", "revision_id": "2"},
+                ),
+                # Scoping a previously public permission remediates it
+                change(
+                    "aws_lambda_permission.scoped",
+                    ["delete", "create"],
+                    {"principal": "*"},
+                    {"principal": "*", "source_arn": "arn:aws:s3:::example-bucket"},
+                ),
+                # Deleting a public permission is not a finding
+                change("aws_lambda_permission.removed", ["delete"], {"principal": "*"}, None),
+            ]
+        )
+    )
+    assert [(f.resource_address, f.change_status) for f in report.findings] == [
+        ("aws_lambda_permission.persisting", "persisting"),
+        ("aws_lambda_permission.unscoped", "regression"),
+        ("aws_lambda_permission.widened", "regression"),
+    ]

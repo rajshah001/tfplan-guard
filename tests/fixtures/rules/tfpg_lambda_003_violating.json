@@ -1,0 +1,23 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_lambda_permission.public_invoke",
+      "mode": "managed",
+      "type": "aws_lambda_permission",
+      "name": "public_invoke",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "statement_id": "AllowPublicInvoke",
+          "action": "lambda:InvokeFunction",
+          "function_name": "arn:aws:lambda:us-east-1:111122223333:function:example-handler",
+          "principal": "*",
+          "source_arn": null,
+          "source_account": null
+        }
+      }
+    }
+  ]
+}
