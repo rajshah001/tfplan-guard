@@ -409,3 +409,81 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_apigw_tls_policy_flags_tls_1_0_with_exact_attribute_path() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_api_gateway_domain_name.legacy_rest",
+                "aws_api_gateway_domain_name",
+                {"domain_name": "api.example.com", "security_policy": "TLS_1_0"},
+            ),
+            _create_change(
+                "aws_api_gateway_domain_name.lowercase_rest",
+                "aws_api_gateway_domain_name",
+                {"domain_name": "api.example.com", "security_policy": "tls_1_0"},
+            ),
+            _create_change(
+                "aws_apigatewayv2_domain_name.legacy_http",
+                "aws_apigatewayv2_domain_name",
+                {
+                    "domain_name": "http.example.com",
+                    "domain_name_configuration": [
+                        {"endpoint_type": "REGIONAL", "security_policy": "TLS_1_0"}
+                    ],
+                },
+            ),
+            _create_change(
+                "aws_apigatewayv2_domain_name.second_block_ws",
+                "aws_apigatewayv2_domain_name",
+                {
+                    "domain_name": "ws.example.com",
+                    "domain_name_configuration": [
+                        {"endpoint_type": "REGIONAL", "security_policy": "TLS_1_2"},
+                        {"endpoint_type": "REGIONAL", "security_policy": "TLS_1_0"},
+                    ],
+                },
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert {f.rule_id for f in report.findings} == {"TFPG-APIGW-002"}
+    assert {f.resource_address: f.attribute_path for f in report.findings} == {
+        "aws_api_gateway_domain_name.legacy_rest": "security_policy",
+        "aws_api_gateway_domain_name.lowercase_rest": "security_policy",
+        "aws_apigatewayv2_domain_name.legacy_http": (
+            "domain_name_configuration[0].security_policy"
+        ),
+        "aws_apigatewayv2_domain_name.second_block_ws": (
+            "domain_name_configuration[1].security_policy"
+        ),
+    }
+
+
+def test_apigw_tls_policy_passes_modern_missing_or_computed_values() -> None:
+    rest = "aws_api_gateway_domain_name"
+    v2 = "aws_apigatewayv2_domain_name"
+    compliant = {
+        "aws_api_gateway_domain_name.modern_rest": (rest, {"security_policy": "TLS_1_2"}),
+        # Deny-list only: newer providers also accept TLS 1.3 policy names
+        "aws_api_gateway_domain_name.tls13_rest": (
+            rest,
+            {"security_policy": "SecurityPolicy_TLS13_1_3_2025_09"},
+        ),
+        "aws_api_gateway_domain_name.computed_rest": (rest, {"security_policy": None}),
+        "aws_api_gateway_domain_name.unset_rest": (rest, {"domain_name": "api.example.com"}),
+        "aws_apigatewayv2_domain_name.modern_http": (
+            v2,
+            {"domain_name_configuration": [{"security_policy": "TLS_1_2"}]},
+        ),
+        "aws_apigatewayv2_domain_name.computed_http": (
+            v2,
+            {"domain_name_configuration": [{"security_policy": None}]},
+        ),
+        "aws_apigatewayv2_domain_name.unset_http": (v2, {"domain_name": "http.example.com"}),
+    }
+    plan_dict = _make_plan(
+        [_create_change(addr, res_type, after) for addr, (res_type, after) in compliant.items()]
+    )
+    assert _evaluate(plan_dict).findings == []

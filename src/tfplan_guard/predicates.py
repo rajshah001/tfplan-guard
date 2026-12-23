@@ -22,6 +22,7 @@ _PUBLIC_S3_GRANT_URIS = frozenset(
     }
 )
 _PUBLIC_CIDRS = frozenset({"0.0.0.0/0", "::/0"})
+_INSECURE_TLS_POLICIES = frozenset({"tls_1_0"})
 _VALID_S3_SSE_ALGORITHMS = frozenset({"AES256", "aws:kms", "aws:kms:dsse"})
 _PAB_FIELDS = (
     "block_public_acls",
@@ -667,6 +668,33 @@ def cloudtrail_log_validation(
     )
 
 
+def api_gateway_domain_name_tls_policy(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    # REST domain names set a top-level security_policy; HTTP/WebSocket domain
+    # names nest it under domain_name_configuration blocks.
+    policies: list[tuple[str, Any]] = [("security_policy", values.get("security_policy"))]
+    policies.extend(
+        (f"domain_name_configuration[{idx}].security_policy", cfg.get("security_policy"))
+        for idx, cfg in enumerate(_as_block_list(values.get("domain_name_configuration")))
+    )
+    for attribute_path, policy in policies:
+        if isinstance(policy, str) and policy.lower() in _INSECURE_TLS_POLICIES:
+            return PredicateViolation(
+                attribute_path=attribute_path,
+                message=(
+                    f"API Gateway domain name security_policy is {policy!r}, "
+                    "allowing clients to negotiate TLS 1.0."
+                ),
+            )
+    return None
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +712,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "api_gateway_domain_name_tls_policy": api_gateway_domain_name_tls_policy,
 }

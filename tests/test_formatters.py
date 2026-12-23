@@ -93,7 +93,7 @@ def test_json_output_contains_all_required_fields() -> None:
     assert data["fail_on"] == "high"
     assert data["passed"] is False
     assert data["summary"]["violations"] == len(report.findings)
-    assert data["summary"]["resources_evaluated"] == 14
+    assert data["summary"]["resources_evaluated"] == 16
     for item in data["results"]:
         for key in ("rule_id", "severity", "resource_address", "attribute_path", "remediation"):
             assert item[key], f"Missing or empty {key} in JSON result"

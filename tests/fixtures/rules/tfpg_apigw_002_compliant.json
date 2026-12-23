@@ -1,0 +1,40 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_api_gateway_domain_name.modern_tls",
+      "mode": "managed",
+      "type": "aws_api_gateway_domain_name",
+      "name": "modern_tls",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "domain_name": "api.example-modern.com",
+          "regional_certificate_arn": "arn:aws:acm:us-east-1:111122223333:certificate/example-modern-rest",
+          "security_policy": "TLS_1_2"
+        }
+      }
+    },
+    {
+      "address": "aws_apigatewayv2_domain_name.modern_tls",
+      "mode": "managed",
+      "type": "aws_apigatewayv2_domain_name",
+      "name": "modern_tls",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "domain_name": "http-api.example-modern.com",
+          "domain_name_configuration": [
+            {
+              "certificate_arn": "arn:aws:acm:us-east-1:111122223333:certificate/example-modern-http",
+              "endpoint_type": "REGIONAL",
+              "security_policy": "TLS_1_2"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

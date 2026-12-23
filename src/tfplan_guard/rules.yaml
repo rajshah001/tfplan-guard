@@ -208,3 +208,17 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-APIGW-002
+    name: ApiGatewayDomainNameTlsPolicy
+    title: API Gateway domain name allows TLS 1.0
+    severity: medium
+    resource_types:
+      - aws_api_gateway_domain_name
+      - aws_apigatewayv2_domain_name
+    attribute_path: security_policy
+    predicate: api_gateway_domain_name_tls_policy
+    remediation: >-
+      Set security_policy = "TLS_1_2" on the aws_api_gateway_domain_name resource,
+      or inside the domain_name_configuration block of an
+      aws_apigatewayv2_domain_name (HTTP/WebSocket API) resource.

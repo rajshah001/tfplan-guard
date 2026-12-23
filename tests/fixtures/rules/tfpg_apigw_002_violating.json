@@ -1,0 +1,40 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_api_gateway_domain_name.legacy_tls",
+      "mode": "managed",
+      "type": "aws_api_gateway_domain_name",
+      "name": "legacy_tls",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "domain_name": "api.example-legacy.com",
+          "regional_certificate_arn": "arn:aws:acm:us-east-1:111122223333:certificate/example-legacy-rest",
+          "security_policy": "TLS_1_0"
+        }
+      }
+    },
+    {
+      "address": "aws_apigatewayv2_domain_name.legacy_tls",
+      "mode": "managed",
+      "type": "aws_apigatewayv2_domain_name",
+      "name": "legacy_tls",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "domain_name": "http-api.example-legacy.com",
+          "domain_name_configuration": [
+            {
+              "certificate_arn": "arn:aws:acm:us-east-1:111122223333:certificate/example-legacy-http",
+              "endpoint_type": "REGIONAL",
+              "security_policy": "TLS_1_0"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
