@@ -370,6 +370,51 @@ def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
     assert _evaluate(ref_ok).findings == []
 
 
+def test_opensearch_encrypted_accepts_block_list_and_single_dict_for_both_types() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_opensearch_domain.enabled",
+                "aws_opensearch_domain",
+                {"domain_name": "example-enabled", "encrypt_at_rest": [{"enabled": True}]},
+            ),
+            _create_change(
+                "aws_elasticsearch_domain.legacy_enabled",
+                "aws_elasticsearch_domain",
+                {"domain_name": "example-legacy-enabled", "encrypt_at_rest": {"enabled": True}},
+            ),
+        ]
+    )
+    assert _evaluate(plan_dict).findings == []
+
+
+@pytest.mark.parametrize(
+    "encrypt_at_rest",
+    [None, False, "true", [], ["true"], [{"enabled": "true"}]],
+)
+def test_opensearch_legacy_domain_with_unverifiable_encrypt_at_rest_violates(
+    encrypt_at_rest: Any,
+) -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_elasticsearch_domain.legacy_unverified",
+                "aws_elasticsearch_domain",
+                {"domain_name": "example-legacy", "encrypt_at_rest": encrypt_at_rest},
+            ),
+            _create_change(
+                "aws_opensearch_domain.enabled",
+                "aws_opensearch_domain",
+                {"domain_name": "example-enabled", "encrypt_at_rest": [{"enabled": True}]},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("TFPG-ES-001", "aws_elasticsearch_domain.legacy_unverified", "encrypt_at_rest.enabled")
+    ]
+
+
 def test_iam_policy_variants_inline_role_policy_and_deny_statement() -> None:
     wildcard_role_policy = json.dumps(
         {

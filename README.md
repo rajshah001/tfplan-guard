@@ -75,6 +75,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-CACHE-001` | `high` | `aws_elasticache_replication_group` | `at_rest_encryption_enabled` | ElastiCache replication group must enable encryption at rest |
 | `TFPG-DDB-001` | `medium` | `aws_dynamodb_table` | `server_side_encryption.enabled` | DynamoDB table must enable `server_side_encryption` |
 | `TFPG-EFS-001` | `high` | `aws_efs_file_system`, `aws_efs_mount_target` | `encrypted` / `file_system_id` | EFS file system (and any mount target referencing it) must enable encryption at rest |
+| `TFPG-ES-001` | `high` | `aws_opensearch_domain`, `aws_elasticsearch_domain` | `encrypt_at_rest.enabled` | OpenSearch (or legacy Elasticsearch) domain must enable encryption at rest (`encrypt_at_rest.enabled = true`) |
 | `TFPG-IAM-001` | `critical` | `aws_iam_policy`, `aws_iam_role_policy`, `aws_iam_user_policy`, `aws_iam_group_policy` | `policy` | IAM policy must not grant `Effect: "Allow"` with both `Action: "*"` and `Resource: "*"` |
 | `TFPG-IAM-002` | `critical` | `aws_iam_role` | `assume_role_policy` | IAM role trust policy must not allow a wildcard `Principal: "*"` |
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
@@ -140,7 +141,7 @@ FAIL: 1 violation(s) across 1 resource(s) [high=1] (evaluated=1, ignored=0, fail
 Observed output from `python -m tfplan_guard tests/fixtures/compliant.json`:
 
 ```text
-PASS: No policy violations found (18 resource(s) evaluated).
+PASS: No policy violations found (19 resource(s) evaluated).
 ```
 
 ### SARIF 2.1.0
@@ -226,7 +227,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
             "actions": ["create"],
             "change_status": "created"
           },
-          "ruleIndex": 11
+          "ruleIndex": 12
         }
       ]
     }

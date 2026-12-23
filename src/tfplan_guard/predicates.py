@@ -537,6 +537,23 @@ def efs_encrypted(
     )
 
 
+def opensearch_encrypted(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    blocks = _as_block_list(values.get("encrypt_at_rest"))
+    if any(block.get("enabled") is True for block in blocks):
+        return None
+    return PredicateViolation(
+        attribute_path="encrypt_at_rest.enabled",
+        message="OpenSearch domain does not set encrypt_at_rest.enabled = true.",
+    )
+
+
 def iam_wildcard_policy(
     _resource_type: str,
     values: dict[str, Any],
@@ -679,6 +696,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
     "efs_encrypted": efs_encrypted,
+    "opensearch_encrypted": opensearch_encrypted,
     "iam_wildcard_policy": iam_wildcard_policy,
     "iam_wildcard_trust_principal": iam_wildcard_trust_principal,
     "eks_public_endpoint": eks_public_endpoint,

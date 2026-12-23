@@ -1,0 +1,37 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_opensearch_domain.encrypted",
+      "mode": "managed",
+      "type": "aws_opensearch_domain",
+      "name": "encrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "domain_name": "example-encrypted",
+          "encrypt_at_rest": [
+            {"enabled": true, "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/example"}
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_elasticsearch_domain.encrypted_legacy",
+      "mode": "managed",
+      "type": "aws_elasticsearch_domain",
+      "name": "encrypted_legacy",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "domain_name": "example-encrypted-legacy",
+          "encrypt_at_rest": [
+            {"enabled": true}
+          ]
+        }
+      }
+    }
+  ]
+}
