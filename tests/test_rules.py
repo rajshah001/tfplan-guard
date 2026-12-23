@@ -409,3 +409,74 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_qldb_ledger_fails_only_on_exact_allow_all() -> None:
+    unknown_mode = _create_change(
+        "aws_qldb_ledger.unknown_mode", "aws_qldb_ledger", {"permissions_mode": None}
+    )
+    unknown_mode["change"]["after_unknown"] = {"permissions_mode": True}
+
+    compliant = _make_plan(
+        [
+            _create_change(
+                "aws_qldb_ledger.standard", "aws_qldb_ledger", {"permissions_mode": "STANDARD"}
+            ),
+            _create_change("aws_qldb_ledger.unset_mode", "aws_qldb_ledger", {}),
+            _create_change(
+                "aws_qldb_ledger.null_mode", "aws_qldb_ledger", {"permissions_mode": None}
+            ),
+            unknown_mode,
+            _create_change(
+                "aws_qldb_ledger.lowercase_mode",
+                "aws_qldb_ledger",
+                {"permissions_mode": "allow_all"},
+            ),
+            _create_change(
+                "aws_qldb_ledger.padded_mode",
+                "aws_qldb_ledger",
+                {"permissions_mode": " ALLOW_ALL "},
+            ),
+        ]
+    )
+    assert _evaluate(compliant).findings == []
+
+    report = _evaluate(
+        _make_plan(
+            [
+                _create_change(
+                    "aws_qldb_ledger.allow_all",
+                    "aws_qldb_ledger",
+                    {"permissions_mode": "ALLOW_ALL"},
+                )
+            ]
+        )
+    )
+    assert len(report.findings) == 1, report.findings
+    finding = report.findings[0]
+    assert finding.rule_id == "TFPG-QLDB-001"
+    assert finding.severity == "high"
+    assert finding.attribute_path == "permissions_mode"
+    assert finding.change_status == "created"
+    assert not report.passed
+
+
+def test_qldb_update_to_allow_all_fires_and_update_to_standard_passes() -> None:
+    def _update(address: str, before: str, after: str) -> dict[str, Any]:
+        change = _create_change(address, "aws_qldb_ledger", {"permissions_mode": after})
+        change["change"].update(actions=["update"], before={"permissions_mode": before})
+        return change
+
+    report = _evaluate(
+        _make_plan(
+            [
+                _update("aws_qldb_ledger.loosened", "STANDARD", "ALLOW_ALL"),
+                _update("aws_qldb_ledger.still_open", "ALLOW_ALL", "ALLOW_ALL"),
+                _update("aws_qldb_ledger.tightened", "ALLOW_ALL", "STANDARD"),
+            ]
+        )
+    )
+    assert [(f.resource_address, f.change_status) for f in report.findings] == [
+        ("aws_qldb_ledger.loosened", "regression"),
+        ("aws_qldb_ledger.still_open", "persisting"),
+    ]

@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_qldb_ledger.allow_all",
+      "mode": "managed",
+      "type": "aws_qldb_ledger",
+      "name": "allow_all",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-ledger",
+          "permissions_mode": "ALLOW_ALL"
+        }
+      }
+    }
+  ]
+}
