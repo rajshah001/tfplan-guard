@@ -1,0 +1,22 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_api_gateway_stage.no_access_logs",
+      "mode": "managed",
+      "type": "aws_api_gateway_stage",
+      "name": "no_access_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "rest_api_id": "api-0123456789",
+          "deployment_id": "dep-0123456789",
+          "stage_name": "prod",
+          "access_log_settings": []
+        },
+        "after_unknown": {"arn": true}
+      }
+    }
+  ]
+}
