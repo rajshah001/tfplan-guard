@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-REDSHIFT-002
+    name: RedshiftPubliclyAccessible
+    title: Redshift cluster is publicly accessible
+    severity: high
+    resource_types:
+      - aws_redshift_cluster
+    attribute_path: publicly_accessible
+    predicate: redshift_publicly_accessible
+    remediation: >-
+      Set publicly_accessible = false on the aws_redshift_cluster resource so the
+      cluster is reachable only from inside its VPC, never from the public internet.

@@ -235,6 +235,24 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_redshift_cluster.public",
+      "mode": "managed",
+      "type": "aws_redshift_cluster",
+      "name": "public",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-analytics",
+          "database_name": "analytics",
+          "node_type": "ra3.xlplus",
+          "cluster_type": "single-node",
+          "publicly_accessible": true
+        },
+        "after_unknown": {"arn": true}
+      }
     }
   ]
 }

@@ -1,0 +1,34 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_redshift_cluster.private",
+      "mode": "managed",
+      "type": "aws_redshift_cluster",
+      "name": "private",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-analytics",
+          "node_type": "ra3.xlplus",
+          "publicly_accessible": false
+        }
+      }
+    },
+    {
+      "address": "aws_redshift_cluster.implicit",
+      "mode": "managed",
+      "type": "aws_redshift_cluster",
+      "name": "implicit",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-reporting",
+          "node_type": "ra3.xlplus"
+        }
+      }
+    }
+  ]
+}
