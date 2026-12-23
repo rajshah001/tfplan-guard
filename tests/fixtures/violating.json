@@ -56,6 +56,27 @@
       }
     },
     {
+      "address": "aws_network_acl_rule.public_ssh",
+      "mode": "managed",
+      "type": "aws_network_acl_rule",
+      "name": "public_ssh",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "network_acl_id": "acl-0123456789abcdef0",
+          "rule_number": 100,
+          "egress": false,
+          "protocol": "tcp",
+          "rule_action": "allow",
+          "cidr_block": "0.0.0.0/0",
+          "from_port": 22,
+          "to_port": 22
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_instance.app",
       "mode": "managed",
       "type": "aws_instance",

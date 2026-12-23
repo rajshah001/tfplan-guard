@@ -22,6 +22,8 @@ _PUBLIC_S3_GRANT_URIS = frozenset(
     }
 )
 _PUBLIC_CIDRS = frozenset({"0.0.0.0/0", "::/0"})
+_NACL_ADMIN_PORTS = (22, 3389)
+_NACL_PORT_PROTOCOLS = frozenset({"6", "17", "tcp", "udp"})
 _VALID_S3_SSE_ALGORITHMS = frozenset({"AES256", "aws:kms", "aws:kms:dsse"})
 _PAB_FIELDS = (
     "block_public_acls",
@@ -393,6 +395,55 @@ def security_group_public_ingress(
     return None
 
 
+def _nacl_admin_port_reach(values: dict[str, Any]) -> str | None:
+    """Describe how an aws_network_acl_rule reaches SSH or RDP, or None if it does not.
+
+    All-protocol rules (-1, all) carry no port range and reach every port.
+    """
+    proto = str(values.get("protocol", "")).lower()
+    if proto in ("-1", "all"):
+        return "all protocols/ports (-1)"
+    if proto not in _NACL_PORT_PROTOCOLS:
+        return None
+    from_port, to_port = values.get("from_port"), values.get("to_port")
+    if any(isinstance(p, bool) or not isinstance(p, int) for p in (from_port, to_port)):
+        return None
+    if not any(from_port <= port <= to_port for port in _NACL_ADMIN_PORTS):
+        return None
+    if from_port == to_port:
+        return f"port {from_port}"
+    return f"ports {from_port}-{to_port}"
+
+
+def network_acl_public_ingress(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if str(values.get("rule_action", "")).lower() != "allow" or values.get("egress") is True:
+        return None
+    cidr_attr = next(
+        (
+            key
+            for key in ("cidr_block", "ipv6_cidr_block")
+            if isinstance(values.get(key), str) and values[key] in _PUBLIC_CIDRS
+        ),
+        None,
+    )
+    if cidr_attr is None:
+        return None
+    covered = _nacl_admin_port_reach(values)
+    if covered is None:
+        return None
+    return PredicateViolation(
+        attribute_path=cidr_attr,
+        message=f"Network ACL ingress rule allows {values[cidr_attr]} on {covered}.",
+    )
+
+
 def ec2_imdsv2(
     _resource_type: str,
     values: dict[str, Any],
@@ -673,6 +724,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "s3_public_policy": s3_public_policy,
     "s3_encryption": s3_encryption,
     "security_group_public_ingress": security_group_public_ingress,
+    "network_acl_public_ingress": network_acl_public_ingress,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
     "rds_encrypted": rds_encrypted,
