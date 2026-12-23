@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -39,6 +40,7 @@ _SCOPING_CONDITION_KEYS = frozenset(
         "aws:sourcevpce",
     }
 )
+_ADMINISTRATOR_ACCESS_ARN_RE = re.compile(r"arn:[^:]+:iam::aws:policy/AdministratorAccess")
 
 
 def _as_block_list(value: Any) -> list[dict[str, Any]]:
@@ -667,6 +669,26 @@ def cloudtrail_log_validation(
     )
 
 
+def iam_admin_policy_attached(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    policy_arn = values.get("policy_arn")
+    if isinstance(policy_arn, str) and _ADMINISTRATOR_ACCESS_ARN_RE.fullmatch(policy_arn):
+        return PredicateViolation(
+            attribute_path="policy_arn",
+            message=(
+                "IAM policy attachment grants the AWS-managed AdministratorAccess "
+                f"policy ({policy_arn})."
+            ),
+        )
+    return None
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +706,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "iam_admin_policy_attached": iam_admin_policy_attached,
 }
