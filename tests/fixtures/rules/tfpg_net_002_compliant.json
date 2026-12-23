@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_default_security_group.default",
+      "mode": "managed",
+      "type": "aws_default_security_group",
+      "name": "default",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "vpc_id": "vpc-0123456789abcdef0",
+          "ingress": [],
+          "egress": []
+        }
+      }
+    }
+  ]
+}

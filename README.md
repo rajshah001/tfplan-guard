@@ -69,6 +69,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-S3-003` | `critical` | `aws_s3_bucket`, `aws_s3_bucket_policy` | `policy` | S3 bucket policy must not allow unscoped wildcard `Principal: "*"` |
 | `TFPG-S3-004` | `high` | `aws_s3_bucket`, `aws_s3_bucket_server_side_encryption_configuration` | `server_side_encryption_configuration` | S3 bucket must configure server-side encryption (`AES256`, `aws:kms`, or `aws:kms:dsse`) |
 | `TFPG-NET-001` | `high` | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | `ingress.cidr_blocks` | Security group ingress must not expose `0.0.0.0/0` or `::/0` outside `allowed_ports` (default `[80, 443]`) |
+| `TFPG-NET-002` | `high` | `aws_default_security_group` | `ingress` / `egress` | Default VPC security group must not carry any inline `ingress` or `egress` block (self-referencing `self = true` rules included); standalone `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule`, and `aws_vpc_security_group_egress_rule` resources are out of scope |
 | `TFPG-EC2-001` | `high` | `aws_instance` | `metadata_options.http_tokens` | EC2 instance must enforce IMDSv2 (`http_tokens = "required"`) or disable IMDS |
 | `TFPG-EBS-001` | `high` | `aws_ebs_volume` | `encrypted` | EBS volume must enable encryption at rest (`encrypted = true`) |
 | `TFPG-RDS-001` | `high` | `aws_db_instance`, `aws_rds_cluster` | `storage_encrypted` | RDS instance or Aurora cluster must enable storage encryption (`storage_encrypted = true`) |
@@ -140,7 +141,7 @@ FAIL: 1 violation(s) across 1 resource(s) [high=1] (evaluated=1, ignored=0, fail
 Observed output from `python -m tfplan_guard tests/fixtures/compliant.json`:
 
 ```text
-PASS: No policy violations found (18 resource(s) evaluated).
+PASS: No policy violations found (19 resource(s) evaluated).
 ```
 
 ### SARIF 2.1.0
@@ -226,7 +227,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
             "actions": ["create"],
             "change_status": "created"
           },
-          "ruleIndex": 11
+          "ruleIndex": 12
         }
       ]
     }

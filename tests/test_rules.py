@@ -32,6 +32,18 @@ def _create_change(address: str, res_type: str, after: dict[str, Any]) -> dict[s
     }
 
 
+def _update_change(
+    address: str, res_type: str, before: dict[str, Any], after: dict[str, Any]
+) -> dict[str, Any]:
+    return {
+        "address": address,
+        "mode": "managed",
+        "type": res_type,
+        "name": address.split(".")[-1],
+        "change": {"actions": ["update"], "before": before, "after": after},
+    }
+
+
 def _evaluate(plan_dict: dict[str, Any], *, params_override: dict[str, Any] | None = None):
     rules = load_bundled_rules()
     if params_override:
@@ -307,6 +319,127 @@ def test_security_group_custom_allowed_ports_blocks_port_80() -> None:
     assert _evaluate(plan_dict).findings == []
     restricted = _evaluate(plan_dict, params_override={"TFPG-NET-001": {"allowed_ports": [443]}})
     assert [f.rule_id for f in restricted.findings] == ["TFPG-NET-001"]
+
+
+_DEFAULT_SG_SELF_INGRESS = {
+    "cidr_blocks": [],
+    "description": "",
+    "from_port": 0,
+    "ipv6_cidr_blocks": [],
+    "prefix_list_ids": [],
+    "protocol": "-1",
+    "security_groups": [],
+    "self": True,
+    "to_port": 0,
+}
+
+
+def test_default_security_group_inline_ingress_or_egress_rules_violate() -> None:
+    open_egress = {"cidr_blocks": ["0.0.0.0/0"], "from_port": 0, "protocol": "-1", "to_port": 0}
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_default_security_group.self_ingress",
+                "aws_default_security_group",
+                {"ingress": [_DEFAULT_SG_SELF_INGRESS]},
+            ),
+            _create_change(
+                "aws_default_security_group.open_egress",
+                "aws_default_security_group",
+                {"egress": [open_egress]},
+            ),
+            _create_change(
+                "aws_default_security_group.both",
+                "aws_default_security_group",
+                {"ingress": [_DEFAULT_SG_SELF_INGRESS], "egress": [open_egress]},
+            ),
+            _create_change(
+                "aws_default_security_group.empty_lists",
+                "aws_default_security_group",
+                {"ingress": [], "egress": []},
+            ),
+            _create_change(
+                "aws_default_security_group.no_rules",
+                "aws_default_security_group",
+                {"vpc_id": "vpc-0123456789abcdef0"},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [f.rule_id for f in report.findings] == ["TFPG-NET-002"] * 3
+    by_addr = {f.resource_address: f for f in report.findings}
+    assert set(by_addr) == {
+        "aws_default_security_group.self_ingress",
+        "aws_default_security_group.open_egress",
+        "aws_default_security_group.both",
+    }
+    assert by_addr["aws_default_security_group.self_ingress"].attribute_path == "ingress"
+    assert by_addr["aws_default_security_group.open_egress"].attribute_path == "egress"
+    assert by_addr["aws_default_security_group.both"].attribute_path == "ingress"
+    message = by_addr["aws_default_security_group.both"].message
+    assert "1 inline ingress" in message and "1 inline egress" in message
+
+
+def test_default_security_group_standalone_rule_resources_are_out_of_scope() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_security_group_rule.default_ssh",
+                "aws_security_group_rule",
+                {
+                    "type": "ingress",
+                    "from_port": 22,
+                    "to_port": 22,
+                    "protocol": "tcp",
+                    "security_groups": ["sg-0123456789abcdef0"],
+                },
+            ),
+            _create_change(
+                "aws_vpc_security_group_ingress_rule.default_self",
+                "aws_vpc_security_group_ingress_rule",
+                {"ip_protocol": "-1", "self": True},
+            ),
+            _create_change(
+                "aws_vpc_security_group_egress_rule.default_all",
+                "aws_vpc_security_group_egress_rule",
+                {"ip_protocol": "-1", "cidr_ipv4": "0.0.0.0/0"},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [f.rule_id for f in report.findings if f.rule_id == "TFPG-NET-002"] == []
+
+
+def test_default_security_group_inline_rules_change_status() -> None:
+    rule = _DEFAULT_SG_SELF_INGRESS
+    report = _evaluate(
+        _make_plan(
+            [
+                _update_change(
+                    "aws_default_security_group.re_added",
+                    "aws_default_security_group",
+                    {"ingress": []},
+                    {"ingress": [rule]},
+                ),
+                _update_change(
+                    "aws_default_security_group.persisting",
+                    "aws_default_security_group",
+                    {"egress": [rule]},
+                    {"egress": [rule], "tags": {"env": "prod"}},
+                ),
+                _update_change(
+                    "aws_default_security_group.removed",
+                    "aws_default_security_group",
+                    {"ingress": [rule]},
+                    {"ingress": []},
+                ),
+            ]
+        )
+    )
+    assert {f.resource_address: f.change_status for f in report.findings} == {
+        "aws_default_security_group.re_added": "regression",
+        "aws_default_security_group.persisting": "persisting",
+    }
 
 
 def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:

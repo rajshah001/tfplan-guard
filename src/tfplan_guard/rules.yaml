@@ -71,6 +71,20 @@ rules:
       Restrict ingress CIDR blocks from 0.0.0.0/0 or ::/0 to specific trusted
       ranges or limit public exposure to allowlisted ports only.
 
+  - id: TFPG-NET-002
+    name: DefaultSecurityGroupRules
+    title: Default security group has inline ingress or egress rules
+    severity: high
+    resource_types:
+      - aws_default_security_group
+    attribute_path: ingress
+    predicate: default_security_group_rules
+    remediation: >-
+      Remove every inline ingress and egress block from the aws_default_security_group
+      resource, including self-referencing (self = true) rules. Standalone
+      aws_security_group_rule, aws_vpc_security_group_ingress_rule, and
+      aws_vpc_security_group_egress_rule resources are out of scope.
+
   - id: TFPG-EC2-001
     name: Ec2Imdsv2Required
     title: EC2 instance does not enforce IMDSv2
