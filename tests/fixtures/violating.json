@@ -169,6 +169,21 @@
       }
     },
     {
+      "address": "aws_ecs_task_definition.privileged",
+      "mode": "managed",
+      "type": "aws_ecs_task_definition",
+      "name": "privileged",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "family": "example-privileged",
+          "container_definitions": "[{\"essential\":true,\"image\":\"nginx:1.27\",\"memory\":256,\"name\":\"app\",\"privileged\":true}]"
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
+    },
+    {
       "address": "aws_iam_policy.overprivileged",
       "mode": "managed",
       "type": "aws_iam_policy",

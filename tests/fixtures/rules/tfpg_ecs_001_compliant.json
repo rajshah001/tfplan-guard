@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ecs_task_definition.non_privileged",
+      "mode": "managed",
+      "type": "aws_ecs_task_definition",
+      "name": "non_privileged",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "family": "example-non-privileged",
+          "container_definitions": "[{\"essential\":true,\"image\":\"nginx:1.27\",\"memory\":256,\"name\":\"app\"},{\"essential\":false,\"image\":\"aws-for-fluent-bit:2.32\",\"memory\":64,\"name\":\"log_router\",\"privileged\":false}]"
+        }
+      }
+    }
+  ]
+}

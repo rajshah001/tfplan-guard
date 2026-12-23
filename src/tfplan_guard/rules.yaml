@@ -145,6 +145,18 @@ rules:
       Set encrypted = true on the aws_efs_file_system referenced by the
       aws_efs_mount_target.
 
+  - id: TFPG-ECS-001
+    name: EcsPrivilegedContainer
+    title: ECS task definition runs a privileged container
+    severity: high
+    resource_types:
+      - aws_ecs_task_definition
+    attribute_path: container_definitions.privileged
+    predicate: ecs_privileged_container
+    remediation: >-
+      Remove privileged = true (or set it to false) from the container definition
+      in container_definitions on the aws_ecs_task_definition resource.
+
   - id: TFPG-IAM-001
     name: IamWildcardPolicy
     title: IAM policy grants wildcard Action '*' on Resource '*'

@@ -370,6 +370,53 @@ def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
     assert _evaluate(ref_ok).findings == []
 
 
+def test_ecs_privileged_container_shapes_and_false_or_malformed_values() -> None:
+    containers = [
+        {"essential": True, "image": "nginx:1.27", "name": "app"},
+        {"essential": False, "image": "docker:27", "name": "dind", "privileged": True},
+    ]
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_ecs_task_definition.json_string",
+                "aws_ecs_task_definition",
+                {"family": "json-string", "container_definitions": json.dumps(containers)},
+            ),
+            _create_change(
+                "aws_ecs_task_definition.list_of_maps",
+                "aws_ecs_task_definition",
+                {"family": "list-of-maps", "container_definitions": containers},
+            ),
+            _create_change(
+                "aws_ecs_task_definition.single_map",
+                "aws_ecs_task_definition",
+                {"family": "single-map", "container_definitions": containers[1]},
+            ),
+            _create_change(
+                "aws_ecs_task_definition.explicit_false",
+                "aws_ecs_task_definition",
+                {
+                    "family": "explicit-false",
+                    "container_definitions": json.dumps([{"name": "app", "privileged": False}]),
+                },
+            ),
+            _create_change(
+                "aws_ecs_task_definition.malformed_json",
+                "aws_ecs_task_definition",
+                {"family": "malformed-json", "container_definitions": json.dumps(containers)[:-1]},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("aws_ecs_task_definition.json_string", "container_definitions[1].privileged"),
+        ("aws_ecs_task_definition.list_of_maps", "container_definitions[1].privileged"),
+        ("aws_ecs_task_definition.single_map", "container_definitions[0].privileged"),
+    ]
+    assert {f.rule_id for f in report.findings} == {"TFPG-ECS-001"}
+    assert "'dind'" in report.findings[0].message
+
+
 def test_iam_policy_variants_inline_role_policy_and_deny_statement() -> None:
     wildcard_role_policy = json.dumps(
         {

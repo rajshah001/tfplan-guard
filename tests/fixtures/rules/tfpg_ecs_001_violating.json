@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ecs_task_definition.privileged",
+      "mode": "managed",
+      "type": "aws_ecs_task_definition",
+      "name": "privileged",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "family": "example-privileged",
+          "requires_compatibilities": ["EC2"],
+          "container_definitions": "[{\"essential\":true,\"image\":\"nginx:1.27\",\"memory\":256,\"name\":\"app\"},{\"essential\":false,\"image\":\"docker:27\",\"memory\":512,\"name\":\"dind\",\"privileged\":true}]"
+        }
+      }
+    }
+  ]
+}
