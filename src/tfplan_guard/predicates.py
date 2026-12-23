@@ -537,6 +537,28 @@ def efs_encrypted(
     )
 
 
+def codebuild_privileged_mode(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    for env in _as_block_list(values.get("environment")):
+        raw = env.get("privileged_mode")
+        flags = raw if isinstance(raw, list) else [raw]
+        if any(flag is True for flag in flags):
+            return PredicateViolation(
+                attribute_path="environment.privileged_mode",
+                message=(
+                    "CodeBuild project environment.privileged_mode is true "
+                    "(expected false or unset)."
+                ),
+            )
+    return None
+
+
 def iam_wildcard_policy(
     _resource_type: str,
     values: dict[str, Any],
@@ -684,4 +706,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "codebuild_privileged_mode": codebuild_privileged_mode,
 }

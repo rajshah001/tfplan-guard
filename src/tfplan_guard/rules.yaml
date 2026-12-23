@@ -208,3 +208,16 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-CODEBUILD-001
+    name: CodebuildPrivilegedMode
+    title: CodeBuild project environment has privileged mode enabled
+    severity: high
+    resource_types:
+      - aws_codebuild_project
+    attribute_path: environment.privileged_mode
+    predicate: codebuild_privileged_mode
+    remediation: >-
+      Set privileged_mode = false (or omit it) in the environment block of the
+      aws_codebuild_project resource. Only enable it for builds that must run
+      Docker-in-Docker, and scope those with a time-bound ignore.

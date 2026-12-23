@@ -1,0 +1,139 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_codebuild_project.unprivileged",
+      "mode": "managed",
+      "type": "aws_codebuild_project",
+      "name": "unprivileged",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-unprivileged-build",
+          "service_role": "arn:aws:iam::111122223333:role/example-codebuild",
+          "artifacts": [
+            {
+              "type": "NO_ARTIFACTS"
+            }
+          ],
+          "environment": [
+            {
+              "compute_type": "BUILD_GENERAL1_SMALL",
+              "image": "aws/codebuild/standard:7.0",
+              "privileged_mode": false,
+              "type": "LINUX_CONTAINER"
+            }
+          ],
+          "source": [
+            {
+              "type": "NO_SOURCE",
+              "buildspec": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_codebuild_project.unprivileged_wrapped",
+      "mode": "managed",
+      "type": "aws_codebuild_project",
+      "name": "unprivileged_wrapped",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-unprivileged-wrapped-build",
+          "service_role": "arn:aws:iam::111122223333:role/example-codebuild",
+          "artifacts": [
+            {
+              "type": "NO_ARTIFACTS"
+            }
+          ],
+          "environment": [
+            {
+              "compute_type": "BUILD_GENERAL1_SMALL",
+              "image": "aws/codebuild/standard:7.0",
+              "privileged_mode": [false],
+              "type": "LINUX_CONTAINER"
+            }
+          ],
+          "source": [
+            {
+              "type": "NO_SOURCE",
+              "buildspec": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_codebuild_project.unset",
+      "mode": "managed",
+      "type": "aws_codebuild_project",
+      "name": "unset",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-unset-build",
+          "service_role": "arn:aws:iam::111122223333:role/example-codebuild",
+          "artifacts": [
+            {
+              "type": "NO_ARTIFACTS"
+            }
+          ],
+          "environment": [
+            {
+              "compute_type": "BUILD_GENERAL1_SMALL",
+              "image": "aws/codebuild/standard:7.0",
+              "type": "LINUX_CONTAINER"
+            }
+          ],
+          "source": [
+            {
+              "type": "NO_SOURCE",
+              "buildspec": ""
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_codebuild_project.null_flag",
+      "mode": "managed",
+      "type": "aws_codebuild_project",
+      "name": "null_flag",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-null-flag-build",
+          "service_role": "arn:aws:iam::111122223333:role/example-codebuild",
+          "artifacts": [
+            {
+              "type": "NO_ARTIFACTS"
+            }
+          ],
+          "environment": [
+            {
+              "compute_type": "BUILD_GENERAL1_SMALL",
+              "image": "aws/codebuild/standard:7.0",
+              "privileged_mode": null,
+              "type": "LINUX_CONTAINER"
+            }
+          ],
+          "source": [
+            {
+              "type": "NO_SOURCE",
+              "buildspec": ""
+            }
+          ]
+        },
+        "after_unknown": {
+          "environment": [{"privileged_mode": true}]
+        }
+      }
+    }
+  ]
+}

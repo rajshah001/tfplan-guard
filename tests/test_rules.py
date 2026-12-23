@@ -409,3 +409,77 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_codebuild_privileged_mode_true_shapes_fail() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_codebuild_project.scalar_flag",
+                "aws_codebuild_project",
+                {"environment": [{"privileged_mode": True}]},
+            ),
+            _create_change(
+                "aws_codebuild_project.list_wrapped_flag",
+                "aws_codebuild_project",
+                {"environment": [{"privileged_mode": [True]}]},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.resource_address, f.rule_id, f.attribute_path) for f in report.findings] == [
+        (
+            "aws_codebuild_project.list_wrapped_flag",
+            "TFPG-CODEBUILD-001",
+            "environment.privileged_mode",
+        ),
+        ("aws_codebuild_project.scalar_flag", "TFPG-CODEBUILD-001", "environment.privileged_mode"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        {},
+        {"environment": None},
+        {"environment": [{"compute_type": "BUILD_GENERAL1_SMALL"}]},
+        {"environment": [{"privileged_mode": None}]},
+        {"environment": [{"privileged_mode": False}]},
+        {"environment": [{"privileged_mode": [False]}]},
+    ],
+    ids=["no-block", "null-block", "attr-absent", "null", "false", "false-list"],
+)
+def test_codebuild_privileged_mode_absent_null_or_false_passes(after: dict[str, Any]) -> None:
+    report = _evaluate(
+        _make_plan([_create_change("aws_codebuild_project.safe", "aws_codebuild_project", after)])
+    )
+    assert report.findings == []
+
+
+def test_codebuild_privileged_mode_update_regression_persisting_and_remediation() -> None:
+    def _update(address: str, before: Any, after: Any) -> dict[str, Any]:
+        return {
+            "address": address,
+            "mode": "managed",
+            "type": "aws_codebuild_project",
+            "name": address.split(".")[-1],
+            "change": {
+                "actions": ["update"],
+                "before": {"environment": [{"privileged_mode": before}]},
+                "after": {"environment": [{"privileged_mode": after}]},
+            },
+        }
+
+    report = _evaluate(
+        _make_plan(
+            [
+                _update("aws_codebuild_project.enabled", False, True),
+                _update("aws_codebuild_project.unchanged", True, True),
+                _update("aws_codebuild_project.disabled", True, False),
+            ]
+        )
+    )
+    assert [(f.resource_address, f.change_status) for f in report.findings] == [
+        ("aws_codebuild_project.enabled", "regression"),
+        ("aws_codebuild_project.unchanged", "persisting"),
+    ]
