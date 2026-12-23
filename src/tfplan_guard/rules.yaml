@@ -172,6 +172,21 @@ rules:
       Restrict assume_role_policy Principal to explicit AWS account ARNs,
       services, or federated identity providers instead of "*".
 
+  - id: TFPG-IAM-004
+    name: IamPasswordPolicyMinimumLength
+    title: IAM account password policy minimum password length is below the required minimum
+    severity: medium
+    resource_types:
+      - aws_iam_account_password_policy
+    attribute_path: minimum_password_length
+    predicate: iam_password_policy_min_length
+    params:
+      min_length: 14
+    remediation: >-
+      Set minimum_password_length = 14 or greater on the
+      aws_iam_account_password_policy resource (the provider defaults to 6 when
+      unset).
+
   - id: TFPG-EKS-001
     name: EksPublicEndpointUnrestricted
     title: EKS cluster has an unrestricted public API endpoint

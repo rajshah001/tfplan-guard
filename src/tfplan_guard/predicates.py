@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from tfplan_guard.models import PredicateViolation
+from tfplan_guard.models import ConfigError, PredicateViolation
 from tfplan_guard.plan import PlanContext
 
 PredicateFn = Callable[
@@ -585,6 +585,32 @@ def iam_wildcard_trust_principal(
     return None
 
 
+def iam_password_policy_min_length(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    params: dict[str, Any],
+) -> PredicateViolation | None:
+    min_length = params.get("min_length", 14)
+    if isinstance(min_length, bool) or not isinstance(min_length, int):
+        raise ConfigError(
+            "Invalid min_length "
+            f"{min_length!r} for the IAM account password policy rule; expected an integer."
+        )
+    length = values.get("minimum_password_length")
+    if isinstance(length, int) and not isinstance(length, bool) and length >= min_length:
+        return None
+    return PredicateViolation(
+        attribute_path="minimum_password_length",
+        message=(
+            "IAM account password policy minimum_password_length is "
+            f"{length!r} (expected >= {min_length})."
+        ),
+    )
+
+
 def eks_public_endpoint(
     _resource_type: str,
     values: dict[str, Any],
@@ -681,6 +707,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "efs_encrypted": efs_encrypted,
     "iam_wildcard_policy": iam_wildcard_policy,
     "iam_wildcard_trust_principal": iam_wildcard_trust_principal,
+    "iam_password_policy_min_length": iam_password_policy_min_length,
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,

@@ -10,6 +10,7 @@ import pytest
 
 from tfplan_guard.config import load_bundled_rules
 from tfplan_guard.engine import evaluate_plan
+from tfplan_guard.models import ConfigError
 from tfplan_guard.plan import load_plan_text, parse_plan_dict
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
@@ -395,6 +396,101 @@ def test_iam_policy_variants_inline_role_policy_and_deny_statement() -> None:
     )
     report = _evaluate(plan_dict)
     assert [f.resource_address for f in report.findings] == ["aws_iam_role_policy.admin_inline"]
+
+
+def test_iam_password_policy_min_length_absent_and_boundary_values() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_iam_account_password_policy.min_14",
+                "aws_iam_account_password_policy",
+                {"minimum_password_length": 14},
+            ),
+            _create_change(
+                "aws_iam_account_password_policy.min_13",
+                "aws_iam_account_password_policy",
+                {"minimum_password_length": 13},
+            ),
+            _create_change(
+                "aws_iam_account_password_policy.unset", "aws_iam_account_password_policy", {}
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    by_addr = {f.resource_address: f for f in report.findings}
+    assert set(by_addr) == {
+        "aws_iam_account_password_policy.min_13",
+        "aws_iam_account_password_policy.unset",
+    }
+    assert all(
+        f.rule_id == "TFPG-IAM-004" and f.attribute_path == "minimum_password_length"
+        for f in report.findings
+    )
+    assert (
+        "minimum_password_length is 13 (expected >= 14)"
+        in by_addr["aws_iam_account_password_policy.min_13"].message
+    )
+    assert (
+        "minimum_password_length is None (expected >= 14)"
+        in by_addr["aws_iam_account_password_policy.unset"].message
+    )
+
+
+def test_iam_password_policy_min_length_override_raises_and_lowers_threshold() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_iam_account_password_policy.min_16",
+                "aws_iam_account_password_policy",
+                {"minimum_password_length": 16},
+            ),
+            _create_change(
+                "aws_iam_account_password_policy.min_13",
+                "aws_iam_account_password_policy",
+                {"minimum_password_length": 13},
+            ),
+        ]
+    )
+    assert [f.resource_address for f in _evaluate(plan_dict).findings] == [
+        "aws_iam_account_password_policy.min_13"
+    ]
+
+    stricter = _evaluate(plan_dict, params_override={"TFPG-IAM-004": {"min_length": 20}})
+    assert [f.resource_address for f in stricter.findings] == [
+        "aws_iam_account_password_policy.min_13",
+        "aws_iam_account_password_policy.min_16",
+    ]
+    assert "expected >= 20" in stricter.findings[0].message
+
+    relaxed = _evaluate(plan_dict, params_override={"TFPG-IAM-004": {"min_length": 13}})
+    assert relaxed.findings == []
+
+
+def test_iam_password_policy_rejects_bool_and_string_lengths_and_bad_min_length() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_iam_account_password_policy.bool_length",
+                "aws_iam_account_password_policy",
+                {"minimum_password_length": True},
+            ),
+            _create_change(
+                "aws_iam_account_password_policy.string_length",
+                "aws_iam_account_password_policy",
+                {"minimum_password_length": "16"},
+            ),
+        ]
+    )
+    # bool is an int subclass equal to 1, so only a threshold of 1 proves it is rejected
+    report = _evaluate(plan_dict, params_override={"TFPG-IAM-004": {"min_length": 1}})
+    assert [f.resource_address for f in report.findings] == [
+        "aws_iam_account_password_policy.bool_length",
+        "aws_iam_account_password_policy.string_length",
+    ]
+
+    for bad_min_length in ("14", None, True):
+        with pytest.raises(ConfigError, match="min_length"):
+            _evaluate(plan_dict, params_override={"TFPG-IAM-004": {"min_length": bad_min_length}})
 
 
 def test_eks_missing_vpc_config_and_partial_logs() -> None:
