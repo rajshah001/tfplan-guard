@@ -1,0 +1,36 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.unprotected",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "unprotected",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "identifier": "example-db",
+          "engine": "postgres",
+          "storage_encrypted": true,
+          "deletion_protection": false
+        }
+      }
+    },
+    {
+      "address": "aws_rds_cluster.aurora",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "aurora",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-aurora",
+          "engine": "aurora-postgresql",
+          "storage_encrypted": true
+        }
+      }
+    }
+  ]
+}

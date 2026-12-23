@@ -99,8 +99,16 @@ def test_update_that_remains_compliant_does_not_fire() -> None:
                 "name": "prod",
                 "change": {
                     "actions": ["update"],
-                    "before": {"storage_encrypted": True, "tags": {"env": "prod"}},
-                    "after": {"storage_encrypted": True, "tags": {"env": "prod", "team": "core"}},
+                    "before": {
+                        "storage_encrypted": True,
+                        "deletion_protection": True,
+                        "tags": {"env": "prod"},
+                    },
+                    "after": {
+                        "storage_encrypted": True,
+                        "deletion_protection": True,
+                        "tags": {"env": "prod", "team": "core"},
+                    },
                 },
             }
         ]
@@ -164,8 +172,8 @@ def test_replace_actions_evaluate_before_vs_after() -> None:
                 "name": "fixed",
                 "change": {
                     "actions": ["delete", "create"],
-                    "before": {"storage_encrypted": False},
-                    "after": {"storage_encrypted": True},
+                    "before": {"storage_encrypted": False, "deletion_protection": True},
+                    "after": {"storage_encrypted": True, "deletion_protection": True},
                 },
             },
             {
@@ -175,8 +183,8 @@ def test_replace_actions_evaluate_before_vs_after() -> None:
                 "name": "regressed",
                 "change": {
                     "actions": ["create", "delete"],
-                    "before": {"storage_encrypted": True},
-                    "after": {"storage_encrypted": False},
+                    "before": {"storage_encrypted": True, "deletion_protection": True},
+                    "after": {"storage_encrypted": False, "deletion_protection": True},
                 },
             },
         ]
