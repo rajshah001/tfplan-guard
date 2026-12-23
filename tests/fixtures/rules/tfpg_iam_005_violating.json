@@ -1,0 +1,26 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_iam_account_password_policy.partial",
+      "mode": "managed",
+      "type": "aws_iam_account_password_policy",
+      "name": "partial",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "minimum_password_length": 14,
+          "require_lowercase_characters": true,
+          "require_uppercase_characters": true,
+          "require_numbers": true
+        },
+        "after_unknown": {
+          "id": true,
+          "require_symbols": true,
+          "password_reuse_prevention": true
+        }
+      }
+    }
+  ]
+}

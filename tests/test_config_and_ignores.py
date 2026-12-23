@@ -99,6 +99,52 @@ rules:
     assert by_id["TFPG-NET-001"].params["allowed_ports"] == [443]
 
 
+def test_config_params_override_tunes_rule_thresholds(tmp_path: Path) -> None:
+    cfg = tmp_path / "rules.yaml"
+    cfg.write_text(
+        """
+rules:
+  TFPG-IAM-005:
+    params:
+      require_symbols: false
+      min_password_reuse_prevention: 12
+""",
+        encoding="utf-8",
+    )
+    plan = parse_plan_dict(
+        {
+            "format_version": "1.2",
+            "resource_changes": [
+                {
+                    "address": "aws_iam_account_password_policy.tolerant",
+                    "mode": "managed",
+                    "type": "aws_iam_account_password_policy",
+                    "name": "tolerant",
+                    "change": {
+                        "actions": ["create"],
+                        "before": None,
+                        "after": {
+                            "require_lowercase_characters": True,
+                            "require_uppercase_characters": True,
+                            "require_numbers": True,
+                            "require_symbols": False,
+                            "password_reuse_prevention": 12,
+                        },
+                    },
+                }
+            ],
+        }
+    )
+
+    default_rules, fail_on, ignores = resolve_configuration(as_of=FIXED_TODAY)
+    default_report = evaluate_plan(plan, default_rules, fail_on=fail_on, ignores=ignores)
+    assert [f.rule_id for f in default_report.findings] == ["TFPG-IAM-005"]
+
+    tuned_rules, fail_on, ignores = resolve_configuration(config_path=cfg, as_of=FIXED_TODAY)
+    tuned_report = evaluate_plan(plan, tuned_rules, fail_on=fail_on, ignores=ignores)
+    assert tuned_report.findings == []
+
+
 def test_valid_cli_and_config_ignores_suppress_finding(tmp_path: Path) -> None:
     cfg = tmp_path / "rules.yaml"
     cfg.write_text(

@@ -10,6 +10,7 @@ import pytest
 
 from tfplan_guard.config import load_bundled_rules
 from tfplan_guard.engine import evaluate_plan
+from tfplan_guard.models import ConfigError
 from tfplan_guard.plan import load_plan_text, parse_plan_dict
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
@@ -409,3 +410,139 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+_PASSWORD_POLICY_TYPE = "aws_iam_account_password_policy"
+_STRICT_PASSWORD_POLICY: dict[str, Any] = {
+    "require_lowercase_characters": True,
+    "require_uppercase_characters": True,
+    "require_numbers": True,
+    "require_symbols": True,
+    "password_reuse_prevention": 24,
+}
+
+
+def _password_policy_plan(after: dict[str, Any]) -> dict[str, Any]:
+    return _make_plan(
+        [_create_change(f"{_PASSWORD_POLICY_TYPE}.policy", _PASSWORD_POLICY_TYPE, after)]
+    )
+
+
+@pytest.mark.parametrize(
+    "attr",
+    [
+        "require_lowercase_characters",
+        "require_uppercase_characters",
+        "require_numbers",
+        "require_symbols",
+    ],
+)
+@pytest.mark.parametrize(
+    "bad_value",
+    [False, None, 1, "true"],
+    ids=["false", "null-unknown-at-plan-time", "integer", "string"],
+)
+def test_iam_password_policy_each_character_class_flag_must_be_boolean_true(
+    attr: str, bad_value: Any
+) -> None:
+    report = _evaluate(_password_policy_plan({**_STRICT_PASSWORD_POLICY, attr: bad_value}))
+    assert [(f.rule_id, f.attribute_path) for f in report.findings] == [("TFPG-IAM-005", attr)]
+
+
+def test_iam_password_policy_reports_every_unmet_requirement_in_one_finding() -> None:
+    report = _evaluate(_password_policy_plan({}))
+    assert len(report.findings) == 1
+    finding = report.findings[0]
+    assert finding.rule_id == "TFPG-IAM-005"
+    assert finding.severity == "medium"
+    assert finding.attribute_path == "require_lowercase_characters"
+    assert finding.message == (
+        "IAM account password policy requirement(s) not met: "
+        "require_lowercase_characters is None (expected true); "
+        "require_uppercase_characters is None (expected true); "
+        "require_numbers is None (expected true); "
+        "require_symbols is None (expected true); "
+        "password_reuse_prevention is None (expected integer >= 24)."
+    )
+    assert not report.passed
+
+
+@pytest.mark.parametrize(
+    "reuse,violates",
+    [
+        (24, False),
+        (25, False),
+        (23, True),
+        (0, True),
+        (None, True),
+        ("24", True),
+        (24.0, True),
+        (True, True),
+    ],
+    ids=[
+        "at-minimum-passes",
+        "above-minimum-passes",
+        "one-below-minimum-fails",
+        "zero-fails",
+        "null-fails",
+        "string-fails",
+        "float-fails",
+        "boolean-fails",
+    ],
+)
+def test_iam_password_policy_reuse_prevention_must_be_integer_at_or_above_minimum(
+    reuse: Any, violates: bool
+) -> None:
+    report = _evaluate(
+        _password_policy_plan({**_STRICT_PASSWORD_POLICY, "password_reuse_prevention": reuse})
+    )
+    assert bool(report.findings) is violates
+    if violates:
+        assert [(f.rule_id, f.attribute_path) for f in report.findings] == [
+            ("TFPG-IAM-005", "password_reuse_prevention")
+        ]
+
+
+def test_iam_password_policy_boolean_reuse_value_is_not_treated_as_integer() -> None:
+    # Python bools are ints, so a JSON true would compare as 1: it must still fail
+    # the type check even when the configured floor is low enough for 1 to pass.
+    report = _evaluate(
+        _password_policy_plan({**_STRICT_PASSWORD_POLICY, "password_reuse_prevention": True}),
+        params_override={"TFPG-IAM-005": {"min_password_reuse_prevention": 1}},
+    )
+    assert [f.attribute_path for f in report.findings] == ["password_reuse_prevention"]
+
+
+@pytest.mark.parametrize("bad_flag", [None, "false", 0])
+def test_iam_password_policy_params_only_relax_requirements_when_explicitly_disabled(
+    bad_flag: Any,
+) -> None:
+    weak = _password_policy_plan(
+        {**_STRICT_PASSWORD_POLICY, "require_symbols": False, "password_reuse_prevention": 12}
+    )
+
+    relaxed = {"TFPG-IAM-005": {"require_symbols": False, "min_password_reuse_prevention": 12}}
+    assert _evaluate(weak, params_override=relaxed).findings == []
+
+    # Only boolean false turns a requirement off; anything else fails closed.
+    not_relaxed = {
+        "TFPG-IAM-005": {"require_symbols": bad_flag, "min_password_reuse_prevention": 13}
+    }
+    report = _evaluate(weak, params_override=not_relaxed)
+    assert [(f.rule_id, f.attribute_path) for f in report.findings] == [
+        ("TFPG-IAM-005", "require_symbols")
+    ]
+    assert report.findings[0].message == (
+        "IAM account password policy requirement(s) not met: "
+        "require_symbols is False (expected true); "
+        "password_reuse_prevention is 12 (expected integer >= 13)."
+    )
+
+
+@pytest.mark.parametrize("bad_min", ["24", 24.0, True, None])
+def test_iam_password_policy_non_integer_reuse_param_is_a_config_error(bad_min: Any) -> None:
+    with pytest.raises(ConfigError, match="min_password_reuse_prevention"):
+        _evaluate(
+            _password_policy_plan(dict(_STRICT_PASSWORD_POLICY)),
+            params_override={"TFPG-IAM-005": {"min_password_reuse_prevention": bad_min}},
+        )

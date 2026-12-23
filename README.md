@@ -80,6 +80,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
 | `TFPG-CT-001` | `medium` | `aws_cloudtrail` | `enable_log_file_validation` | CloudTrail trail must enable log file validation (`enable_log_file_validation = true`) |
+| `TFPG-IAM-005` | `medium` | `aws_iam_account_password_policy` | `require_lowercase_characters`, `require_uppercase_characters`, `require_numbers`, `require_symbols`, `password_reuse_prevention` | IAM account password policy must require lowercase, uppercase, numbers, and symbols and set `password_reuse_prevention` to at least `min_password_reuse_prevention` (default `24`) |
 
 ## Configuration & Accountable Exceptions
 
