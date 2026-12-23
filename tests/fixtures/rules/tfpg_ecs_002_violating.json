@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ecs_task_definition.host_network",
+      "mode": "managed",
+      "type": "aws_ecs_task_definition",
+      "name": "host_network",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "family": "example-host-network",
+          "network_mode": "host"
+        }
+      }
+    }
+  ]
+}
