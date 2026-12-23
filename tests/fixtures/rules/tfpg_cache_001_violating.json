@@ -11,7 +11,8 @@
         "before": null,
         "after": {
           "replication_group_id": "example-cache",
-          "at_rest_encryption_enabled": false
+          "at_rest_encryption_enabled": false,
+          "transit_encryption_enabled": true
         }
       }
     }

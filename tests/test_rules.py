@@ -324,6 +324,41 @@ def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:
     assert [f.resource_address for f in report.findings] == ["aws_instance.missing_opts"]
 
 
+def test_elasticache_transit_encryption_false_omitted_and_unknown_values_fire() -> None:
+    def group(name: str, **values: Any) -> dict[str, Any]:
+        return _create_change(
+            f"aws_elasticache_replication_group.{name}",
+            "aws_elasticache_replication_group",
+            {
+                "replication_group_id": f"example-{name}",
+                "at_rest_encryption_enabled": True,
+                **values,
+            },
+        )
+
+    # Unknown at plan time: 'after' holds null and after_unknown marks the attribute
+    unknown = group("unknown")
+    unknown["change"]["after_unknown"] = {"transit_encryption_enabled": True}
+
+    report = _evaluate(
+        _make_plan(
+            [
+                group("encrypted", transit_encryption_enabled=True),
+                group("unencrypted", transit_encryption_enabled=False),
+                group("omitted"),
+                unknown,
+            ]
+        )
+    )
+
+    prefix = "aws_elasticache_replication_group."
+    assert [(f.rule_id, f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("TFPG-CACHE-002", f"{prefix}omitted", "transit_encryption_enabled"),
+        ("TFPG-CACHE-002", f"{prefix}unencrypted", "transit_encryption_enabled"),
+        ("TFPG-CACHE-002", f"{prefix}unknown", "transit_encryption_enabled"),
+    ]
+
+
 def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
     # Mount target referencing unknown FS ID not present in plan -> fails
     unknown_mt = _make_plan(
