@@ -1,0 +1,81 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_instance.encrypted_volumes",
+      "mode": "managed",
+      "type": "aws_instance",
+      "name": "encrypted_volumes",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "ami": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "metadata_options": [
+            {
+              "http_endpoint": "enabled",
+              "http_tokens": "required"
+            }
+          ],
+          "root_block_device": [
+            {
+              "delete_on_termination": true,
+              "encrypted": true,
+              "volume_size": 20,
+              "volume_type": "gp3"
+            }
+          ],
+          "ebs_block_device": [
+            {
+              "device_name": "/dev/sdf",
+              "volume_size": 50,
+              "volume_type": "gp3"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_launch_template.encrypted_mapping",
+      "mode": "managed",
+      "type": "aws_launch_template",
+      "name": "encrypted_mapping",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-encrypted-lt",
+          "image_id": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "block_device_mappings": [
+            {
+              "device_name": "/dev/xvda",
+              "ebs": [],
+              "virtual_name": "ephemeral0"
+            },
+            {
+              "device_name": "/dev/xvdb",
+              "ebs": [
+                {
+                  "encrypted": "true",
+                  "volume_size": 50,
+                  "volume_type": "gp3"
+                }
+              ]
+            },
+            {
+              "device_name": "/dev/xvdc",
+              "ebs": [
+                {
+                  "volume_size": 50,
+                  "volume_type": "gp3"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

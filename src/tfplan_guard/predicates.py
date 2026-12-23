@@ -437,6 +437,42 @@ def ebs_encrypted(
     )
 
 
+def _is_explicit_false(value: Any) -> bool:
+    """aws_instance types `encrypted` as bool; aws_launch_template's ebs block is string-typed."""
+    return value is False or (isinstance(value, str) and value.lower() == "false")
+
+
+def ebs_block_device_encryption(
+    resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    blocks: list[tuple[str, dict[str, Any]]] = []
+    if resource_type == "aws_launch_template":
+        for m_idx, mapping in enumerate(_as_block_list(values.get("block_device_mappings"))):
+            for e_idx, ebs in enumerate(_as_block_list(mapping.get("ebs"))):
+                blocks.append((f"block_device_mappings[{m_idx}].ebs[{e_idx}]", ebs))
+    else:
+        for attr in ("root_block_device", "ebs_block_device"):
+            for idx, block in enumerate(_as_block_list(values.get(attr))):
+                blocks.append((f"{attr}[{idx}]", block))
+
+    # Omitted (or unknown) `encrypted` inherits the AMI, so only an explicit opt-out fails.
+    for path, block in blocks:
+        if _is_explicit_false(block.get("encrypted")):
+            return PredicateViolation(
+                attribute_path=f"{path}.encrypted",
+                message=(
+                    f"Inline EBS block device explicitly disables encryption "
+                    f"({path}.encrypted = {block['encrypted']!r})."
+                ),
+            )
+    return None
+
+
 def rds_encrypted(
     resource_type: str,
     values: dict[str, Any],
@@ -675,6 +711,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "security_group_public_ingress": security_group_public_ingress,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
+    "ebs_block_device_encryption": ebs_block_device_encryption,
     "rds_encrypted": rds_encrypted,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
