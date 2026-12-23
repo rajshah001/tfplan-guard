@@ -1,0 +1,18 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ebs_encryption_by_default.disabled",
+      "mode": "managed",
+      "type": "aws_ebs_encryption_by_default",
+      "name": "disabled",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "enabled": false
+        }
+      }
+    }
+  ]
+}

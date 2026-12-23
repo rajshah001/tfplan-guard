@@ -1,0 +1,35 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ebs_encryption_by_default.default",
+      "mode": "managed",
+      "type": "aws_ebs_encryption_by_default",
+      "name": "default",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "enabled": true
+        },
+        "after_unknown": {
+          "id": true
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_ebs_encryption_by_default.default",
+          "mode": "managed",
+          "type": "aws_ebs_encryption_by_default",
+          "name": "default",
+          "provider_config_key": "aws",
+          "schema_version": 0
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_db_event_subscription.events",
+      "mode": "managed",
+      "type": "aws_db_event_subscription",
+      "name": "events",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "enabled": false
+        }
+      }
+    }
+  ]
+}

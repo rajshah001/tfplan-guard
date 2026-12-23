@@ -156,6 +156,20 @@
       }
     },
     {
+      "address": "aws_ebs_encryption_by_default.enabled",
+      "mode": "managed",
+      "type": "aws_ebs_encryption_by_default",
+      "name": "enabled",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "enabled": true
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_db_instance.primary",
       "mode": "managed",
       "type": "aws_db_instance",

@@ -409,3 +409,40 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+@pytest.mark.parametrize(
+    ("fixture_name", "expected_findings"),
+    [
+        ("tfpg_ebs_002_violating.json", [("TFPG-EBS-002", "enabled")]),  # enabled = false
+        ("tfpg_ebs_002_compliant.json", []),  # enabled = true
+        # hashicorp/aws defaults an omitted `enabled` to true, so the plan carries a known true.
+        ("tfpg_ebs_002_omitted.json", []),
+        ("tfpg_ebs_002_unknown.json", [("TFPG-EBS-002", "enabled")]),
+        ("tfpg_ebs_002_unrelated.json", []),  # enabled = false on another resource type
+    ],
+    ids=["enabled_false", "enabled_true", "enabled_omitted", "enabled_unknown", "unrelated_type"],
+)
+def test_ebs_encryption_by_default_rule_cases(
+    fixture_name: str, expected_findings: list[tuple[str, str]]
+) -> None:
+    fixture_path = RULE_FIXTURES_DIR / fixture_name
+    plan = load_plan_text(fixture_path.read_text(encoding="utf-8"), source=str(fixture_path))
+    report = evaluate_plan(plan, load_bundled_rules())
+    assert [(f.rule_id, f.attribute_path) for f in report.findings] == expected_findings
+
+
+def test_ebs_encryption_by_default_null_enabled_fails_closed() -> None:
+    # A null decodes the same as an unknown value the plan leaves out of change.after.
+    report = _evaluate(
+        _make_plan(
+            [
+                _create_change(
+                    "aws_ebs_encryption_by_default.null",
+                    "aws_ebs_encryption_by_default",
+                    {"enabled": None},
+                )
+            ]
+        )
+    )
+    assert [f.rule_id for f in report.findings] == ["TFPG-EBS-002"]
