@@ -309,6 +309,127 @@ def test_security_group_custom_allowed_ports_blocks_port_80() -> None:
     assert [f.rule_id for f in restricted.findings] == ["TFPG-NET-001"]
 
 
+def test_network_acl_rule_variants_and_admin_port_edge_cases() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_network_acl_rule.ssh",
+                "aws_network_acl_rule",
+                {
+                    "rule_action": "allow",
+                    "egress": False,
+                    "protocol": "tcp",
+                    "cidr_block": "0.0.0.0/0",
+                    "from_port": 22,
+                    "to_port": 22,
+                },
+            ),
+            _create_change(
+                "aws_network_acl_rule.rdp",
+                "aws_network_acl_rule",
+                {
+                    "rule_action": "allow",
+                    "egress": False,
+                    "protocol": "udp",
+                    "ipv6_cidr_block": "::/0",
+                    "from_port": 3389,
+                    "to_port": 3389,
+                },
+            ),
+            _create_change(
+                "aws_network_acl_rule.all_protocols",
+                "aws_network_acl_rule",
+                {"rule_action": "allow", "protocol": "-1", "cidr_block": "0.0.0.0/0"},
+            ),
+            _create_change(
+                "aws_network_acl_rule.deny_ssh",
+                "aws_network_acl_rule",
+                {
+                    "rule_action": "deny",
+                    "egress": False,
+                    "protocol": "tcp",
+                    "cidr_block": "0.0.0.0/0",
+                    "from_port": 22,
+                    "to_port": 22,
+                },
+            ),
+            _create_change(
+                "aws_network_acl_rule.private_ssh",
+                "aws_network_acl_rule",
+                {
+                    "rule_action": "allow",
+                    "egress": False,
+                    "protocol": "tcp",
+                    "cidr_block": "10.0.0.0/8",
+                    "from_port": 22,
+                    "to_port": 22,
+                },
+            ),
+            _create_change(
+                "aws_network_acl_rule.egress_ssh",
+                "aws_network_acl_rule",
+                {
+                    "rule_action": "allow",
+                    "egress": True,
+                    "protocol": "tcp",
+                    "cidr_block": "0.0.0.0/0",
+                    "from_port": 22,
+                    "to_port": 22,
+                },
+            ),
+            _create_change(
+                "aws_network_acl_rule.https",
+                "aws_network_acl_rule",
+                {
+                    "rule_action": "allow",
+                    "egress": False,
+                    "protocol": "tcp",
+                    "cidr_block": "0.0.0.0/0",
+                    "from_port": 443,
+                    "to_port": 443,
+                },
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert {f.rule_id for f in report.findings} == {"TFPG-NET-003"}
+    by_addr = {f.resource_address: f for f in report.findings}
+    assert set(by_addr) == {
+        "aws_network_acl_rule.ssh",
+        "aws_network_acl_rule.rdp",
+        "aws_network_acl_rule.all_protocols",
+    }
+    assert by_addr["aws_network_acl_rule.ssh"].attribute_path == "cidr_block"
+    assert by_addr["aws_network_acl_rule.rdp"].attribute_path == "ipv6_cidr_block"
+
+
+@pytest.mark.parametrize(
+    "after,violates",
+    [
+        ({"rule_action": "Allow", "protocol": "TCP", "from_port": 22, "to_port": 22}, True),
+        ({"protocol": "all"}, True),
+        ({"protocol": "6", "from_port": 22, "to_port": 22}, True),
+        ({"protocol": "17", "from_port": 3389, "to_port": 3389}, True),
+        ({"protocol": "tcp", "from_port": 1000, "to_port": 4000}, True),
+        ({"protocol": "tcp", "from_port": 23, "to_port": 3388}, False),
+        ({"protocol": "icmp", "from_port": 0, "to_port": 65535}, False),
+        ({"protocol": "tcp"}, False),
+        ({"protocol": "tcp", "from_port": 22}, False),
+        ({"protocol": "tcp", "from_port": "22", "to_port": "22"}, False),
+        ({"protocol": "tcp", "from_port": True, "to_port": 3389}, False),
+        ({"rule_action": None, "protocol": "-1"}, False),
+    ],
+)
+def test_network_acl_admin_port_reach_by_protocol_and_range(
+    after: dict[str, Any], violates: bool
+) -> None:
+    values = {"rule_action": "allow", "egress": False, "cidr_block": "0.0.0.0/0", **after}
+    plan_dict = _make_plan(
+        [_create_change("aws_network_acl_rule.edge", "aws_network_acl_rule", values)]
+    )
+    assert bool(_evaluate(plan_dict).findings) is violates
+
+
 def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:
     plan_dict = _make_plan(
         [

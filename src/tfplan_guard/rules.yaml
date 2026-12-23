@@ -71,6 +71,19 @@ rules:
       Restrict ingress CIDR blocks from 0.0.0.0/0 or ::/0 to specific trusted
       ranges or limit public exposure to allowlisted ports only.
 
+  - id: TFPG-NET-003
+    name: NetworkAclPublicIngress
+    title: Network ACL rule allows public ingress on SSH (22) or RDP (3389)
+    severity: high
+    resource_types:
+      - aws_network_acl_rule
+    attribute_path: cidr_block
+    predicate: network_acl_public_ingress
+    remediation: >-
+      Restrict the rule CIDR block from 0.0.0.0/0 or ::/0 to specific trusted
+      ranges, exclude ports 22 and 3389 from the port range, or set
+      rule_action = "deny".
+
   - id: TFPG-EC2-001
     name: Ec2Imdsv2Required
     title: EC2 instance does not enforce IMDSv2

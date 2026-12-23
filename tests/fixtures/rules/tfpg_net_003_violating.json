@@ -1,0 +1,25 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_network_acl_rule.open_ssh",
+      "mode": "managed",
+      "type": "aws_network_acl_rule",
+      "name": "open_ssh",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "network_acl_id": "acl-0123456789abcdef0",
+          "rule_number": 100,
+          "egress": false,
+          "protocol": "tcp",
+          "rule_action": "allow",
+          "cidr_block": "0.0.0.0/0",
+          "from_port": 22,
+          "to_port": 22
+        }
+      }
+    }
+  ]
+}
