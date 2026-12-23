@@ -309,6 +309,42 @@ def test_security_group_custom_allowed_ports_blocks_port_80() -> None:
     assert [f.rule_id for f in restricted.findings] == ["TFPG-NET-001"]
 
 
+@pytest.mark.parametrize(
+    "resource_type,rule_id,subject",
+    [
+        ("aws_instance", "TFPG-EC2-001", "EC2 instance"),
+        ("aws_launch_configuration", "TFPG-EC2-003", "EC2 launch configuration"),
+    ],
+)
+def test_imdsv2_shared_semantics_for_instance_and_launch_configuration(
+    resource_type: str, rule_id: str, subject: str
+) -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(f"{resource_type}.default", resource_type, {}),
+            _create_change(
+                f"{resource_type}.optional",
+                resource_type,
+                {"metadata_options": [{"http_endpoint": "enabled", "http_tokens": "optional"}]},
+            ),
+            _create_change(
+                f"{resource_type}.disabled",
+                resource_type,
+                {"metadata_options": [{"http_endpoint": "disabled", "http_tokens": "optional"}]},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.resource_address, f.attribute_path) for f in report.findings] == [
+        (rule_id, f"{resource_type}.default", "metadata_options.http_tokens"),
+        (rule_id, f"{resource_type}.optional", "metadata_options.http_tokens"),
+    ]
+    assert [f.message for f in report.findings] == [
+        f"{subject} does not configure metadata_options with http_tokens = 'required'.",
+        f"{subject} metadata_options.http_tokens is 'optional' (expected 'required').",
+    ]
+
+
 def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:
     plan_dict = _make_plan(
         [

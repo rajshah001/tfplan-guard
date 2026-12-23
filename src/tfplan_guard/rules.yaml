@@ -83,6 +83,19 @@ rules:
       Add metadata_options { http_endpoint = "enabled" http_tokens = "required" }
       to the aws_instance resource (or disable IMDS with http_endpoint = "disabled").
 
+  - id: TFPG-EC2-003
+    name: LaunchConfigurationImdsv2Required
+    title: EC2 launch configuration does not enforce IMDSv2
+    severity: high
+    resource_types:
+      - aws_launch_configuration
+    attribute_path: metadata_options.http_tokens
+    predicate: launch_configuration_imdsv2
+    remediation: >-
+      Add metadata_options { http_endpoint = "enabled" http_tokens = "required" }
+      to the aws_launch_configuration resource (or disable IMDS with
+      http_endpoint = "disabled").
+
   - id: TFPG-EBS-001
     name: EbsVolumeEncrypted
     title: EBS volume is not encrypted at rest
