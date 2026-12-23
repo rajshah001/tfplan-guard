@@ -80,6 +80,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
 | `TFPG-CT-001` | `medium` | `aws_cloudtrail` | `enable_log_file_validation` | CloudTrail trail must enable log file validation (`enable_log_file_validation = true`) |
+| `TFPG-IAM-006` | `critical` | `aws_iam_role_policy_attachment`, `aws_iam_user_policy_attachment`, `aws_iam_group_policy_attachment`, `aws_iam_policy_attachment` | `policy_arn` | IAM policy attachment must not attach the AWS-managed `AdministratorAccess` policy (`arn:<partition>:iam::aws:policy/AdministratorAccess`) |
 
 ## Configuration & Accountable Exceptions
 

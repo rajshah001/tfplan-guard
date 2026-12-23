@@ -409,3 +409,37 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+@pytest.mark.parametrize(
+    "resource_type",
+    [
+        "aws_iam_role_policy_attachment",
+        "aws_iam_user_policy_attachment",
+        "aws_iam_group_policy_attachment",
+        "aws_iam_policy_attachment",
+    ],
+)
+@pytest.mark.parametrize(
+    "after,fires",
+    [
+        ({"policy_arn": "arn:aws:iam::aws:policy/AdministratorAccess"}, True),
+        ({"policy_arn": "arn:aws-cn:iam::aws:policy/AdministratorAccess"}, True),
+        ({"policy_arn": "arn:aws-us-gov:iam::aws:policy/AdministratorAccess"}, True),
+        ({"policy_arn": "arn:aws:iam::aws:policy/ReadOnlyAccess"}, False),
+        ({"policy_arn": "arn:aws:iam::111122223333:policy/TeamAdminAccess"}, False),
+        # Same policy name under a customer account is customer-managed, not AWS-managed.
+        ({"policy_arn": "arn:aws:iam::111122223333:policy/AdministratorAccess"}, False),
+        # Unknown at plan time (e.g. the arn of an aws_iam_policy created in this plan).
+        ({}, False),
+    ],
+)
+def test_iam_006_policy_arn_edge_cases(
+    resource_type: str, after: dict[str, Any], fires: bool
+) -> None:
+    plan_dict = _make_plan([_create_change(f"{resource_type}.example", resource_type, after)])
+    report = _evaluate(plan_dict)
+    assert [f.rule_id for f in report.findings] == (["TFPG-IAM-006"] if fires else [])
+    for finding in report.findings:
+        assert finding.attribute_path == "policy_arn"
+        assert finding.severity == "critical"

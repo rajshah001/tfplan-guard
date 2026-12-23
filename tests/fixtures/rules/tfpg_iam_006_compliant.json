@@ -1,0 +1,48 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_iam_role_policy_attachment.readonly",
+      "mode": "managed",
+      "type": "aws_iam_role_policy_attachment",
+      "name": "readonly",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "role": "example-reader-role",
+          "policy_arn": "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        }
+      }
+    },
+    {
+      "address": "aws_iam_policy_attachment.team_developer",
+      "mode": "managed",
+      "type": "aws_iam_policy_attachment",
+      "name": "team_developer",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-team-developer",
+          "policy_arn": "arn:aws:iam::111122223333:policy/TeamDeveloperAccess",
+          "roles": ["example-developer-role"]
+        }
+      }
+    },
+    {
+      "address": "aws_iam_user_policy_attachment.custom",
+      "mode": "managed",
+      "type": "aws_iam_user_policy_attachment",
+      "name": "custom",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "user": "example-deploy-user"
+        },
+        "after_unknown": {"id": true, "policy_arn": true}
+      }
+    }
+  ]
+}

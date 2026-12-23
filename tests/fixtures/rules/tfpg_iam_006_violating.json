@@ -1,0 +1,64 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_iam_role_policy_attachment.admin",
+      "mode": "managed",
+      "type": "aws_iam_role_policy_attachment",
+      "name": "admin",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "role": "example-admin-role",
+          "policy_arn": "arn:aws:iam::aws:policy/AdministratorAccess"
+        }
+      }
+    },
+    {
+      "address": "aws_iam_user_policy_attachment.admin",
+      "mode": "managed",
+      "type": "aws_iam_user_policy_attachment",
+      "name": "admin",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "user": "example-admin-user",
+          "policy_arn": "arn:aws:iam::aws:policy/AdministratorAccess"
+        }
+      }
+    },
+    {
+      "address": "aws_iam_group_policy_attachment.admin",
+      "mode": "managed",
+      "type": "aws_iam_group_policy_attachment",
+      "name": "admin",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "group": "example-admin-group",
+          "policy_arn": "arn:aws:iam::aws:policy/AdministratorAccess"
+        }
+      }
+    },
+    {
+      "address": "aws_iam_policy_attachment.admin_everyone",
+      "mode": "managed",
+      "type": "aws_iam_policy_attachment",
+      "name": "admin_everyone",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-admin-everyone",
+          "policy_arn": "arn:aws:iam::aws:policy/AdministratorAccess",
+          "users": ["example-admin-user"],
+          "groups": ["example-admin-group"],
+          "roles": ["example-admin-role"]
+        }
+      }
+    }
+  ]
+}
