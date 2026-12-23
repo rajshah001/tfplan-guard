@@ -28,7 +28,10 @@ def _single_cloudtrail_plan():
                     "change": {
                         "actions": ["create"],
                         "before": None,
-                        "after": {"enable_log_file_validation": False},
+                        "after": {
+                            "enable_log_file_validation": False,
+                            "is_multi_region_trail": True,
+                        },
                     },
                 }
             ],

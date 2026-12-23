@@ -667,6 +667,25 @@ def cloudtrail_log_validation(
     )
 
 
+def cloudtrail_multi_region_trail(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if values.get("is_multi_region_trail") is True:
+        return None
+    return PredicateViolation(
+        attribute_path="is_multi_region_trail",
+        message=(
+            "CloudTrail is_multi_region_trail is "
+            f"{values.get('is_multi_region_trail')!r} (expected true)."
+        ),
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +703,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "cloudtrail_multi_region_trail": cloudtrail_multi_region_trail,
 }

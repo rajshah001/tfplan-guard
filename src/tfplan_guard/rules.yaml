@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-CT-002
+    name: CloudTrailMultiRegionTrail
+    title: CloudTrail trail is not a multi-region trail
+    severity: medium
+    resource_types:
+      - aws_cloudtrail
+    attribute_path: is_multi_region_trail
+    predicate: cloudtrail_multi_region_trail
+    remediation: >-
+      Set is_multi_region_trail = true on the aws_cloudtrail resource so the
+      trail delivers audit events from every region.

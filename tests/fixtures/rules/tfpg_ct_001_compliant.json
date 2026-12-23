@@ -12,7 +12,8 @@
         "after": {
           "name": "example-trail",
           "s3_bucket_name": "example-logs",
-          "enable_log_file_validation": true
+          "enable_log_file_validation": true,
+          "is_multi_region_trail": true
         }
       }
     }

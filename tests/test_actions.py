@@ -78,8 +78,8 @@ def test_update_that_remediates_violation_does_not_fire() -> None:
                 "name": "main",
                 "change": {
                     "actions": ["update"],
-                    "before": {"enable_log_file_validation": False},
-                    "after": {"enable_log_file_validation": True},
+                    "before": {"enable_log_file_validation": False, "is_multi_region_trail": True},
+                    "after": {"enable_log_file_validation": True, "is_multi_region_trail": True},
                 },
             }
         ]
@@ -119,8 +119,8 @@ def test_update_that_removes_protection_fires_as_regression() -> None:
                 "name": "main",
                 "change": {
                     "actions": ["update"],
-                    "before": {"enable_log_file_validation": True},
-                    "after": {"enable_log_file_validation": False},
+                    "before": {"enable_log_file_validation": True, "is_multi_region_trail": True},
+                    "after": {"enable_log_file_validation": False, "is_multi_region_trail": True},
                 },
             }
         ]

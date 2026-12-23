@@ -1,0 +1,21 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_cloudtrail.multi_region",
+      "mode": "managed",
+      "type": "aws_cloudtrail",
+      "name": "multi_region",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-trail",
+          "s3_bucket_name": "example-logs",
+          "enable_log_file_validation": true,
+          "is_multi_region_trail": true
+        }
+      }
+    }
+  ]
+}
