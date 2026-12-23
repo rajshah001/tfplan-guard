@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-REDSHIFT-001
+    name: RedshiftEncryptionAtRest
+    title: Redshift cluster is not encrypted at rest
+    severity: high
+    resource_types:
+      - aws_redshift_cluster
+    attribute_path: encrypted
+    predicate: redshift_encrypted
+    remediation: >-
+      Set encrypted = true (and optionally specify a customer-managed kms_key_id)
+      on the aws_redshift_cluster resource.

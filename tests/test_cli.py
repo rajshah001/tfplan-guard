@@ -53,7 +53,7 @@ def test_cli_exit_codes_compliant_and_violating() -> None:
     assert err_bad.getvalue() == ""
     sarif = json.loads(out_bad.getvalue())
     assert sarif["version"] == "2.1.0"
-    assert len(sarif["runs"][0]["results"]) == 17
+    assert len(sarif["runs"][0]["results"]) == 18
 
 
 def test_cli_fail_on_threshold_allows_lower_severity_to_pass() -> None:
@@ -264,6 +264,7 @@ def test_cli_output_flag_and_list_rules(tmp_path: Path) -> None:
     assert main(["--list-rules"], stdout=list_out, stderr=io.StringIO()) == 0
     assert "TFPG-S3-001" in list_out.getvalue()
     assert "TFPG-CT-001" in list_out.getvalue()
+    assert "TFPG-REDSHIFT-001" in list_out.getvalue()
 
 
 def test_python_module_subprocess_invocation() -> None:

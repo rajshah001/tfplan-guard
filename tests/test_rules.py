@@ -409,3 +409,24 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+@pytest.mark.parametrize(
+    ("encrypted", "fires"),
+    [(True, False), (False, True), (None, True), ("true", True), (1, True)],
+)
+def test_redshift_encrypted_fails_closed_unless_explicitly_true(
+    encrypted: Any, fires: bool
+) -> None:
+    report = _evaluate(
+        _make_plan(
+            [
+                _create_change(
+                    "aws_redshift_cluster.example", "aws_redshift_cluster", {"encrypted": encrypted}
+                )
+            ]
+        )
+    )
+    assert [(f.rule_id, f.severity, f.attribute_path) for f in report.findings] == (
+        [("TFPG-REDSHIFT-001", "high", "encrypted")] if fires else []
+    )

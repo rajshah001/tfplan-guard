@@ -1,0 +1,22 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_redshift_cluster.encrypted",
+      "mode": "managed",
+      "type": "aws_redshift_cluster",
+      "name": "encrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-analytics",
+          "node_type": "ra3.xlplus",
+          "cluster_type": "single-node",
+          "encrypted": true,
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/example"
+        }
+      }
+    }
+  ]
+}

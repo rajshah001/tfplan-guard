@@ -1,0 +1,21 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_redshift_cluster.unencrypted",
+      "mode": "managed",
+      "type": "aws_redshift_cluster",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-analytics",
+          "node_type": "ra3.xlplus",
+          "cluster_type": "single-node",
+          "encrypted": false
+        }
+      }
+    }
+  ]
+}
