@@ -409,3 +409,50 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_apigw_stage_access_logging_absent_null_and_empty_list_fail_but_set_passes() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change("aws_api_gateway_stage.absent", "aws_api_gateway_stage", {}),
+            _create_change(
+                "aws_api_gateway_stage.null",
+                "aws_api_gateway_stage",
+                {"access_log_settings": None},
+            ),
+            _create_change(
+                "aws_api_gateway_stage.empty",
+                "aws_api_gateway_stage",
+                {"access_log_settings": []},
+            ),
+            _create_change(
+                "aws_api_gateway_stage.logged",
+                "aws_api_gateway_stage",
+                {
+                    "access_log_settings": [
+                        {
+                            "destination_arn": (
+                                "arn:aws:logs:us-east-1:111122223333:log-group:/apigw/prod"
+                            ),
+                            "format": "$context.requestId $context.status",
+                        }
+                    ]
+                },
+            ),
+            # A destination_arn unknown at plan time is omitted from change.after.
+            _create_change(
+                "aws_api_gateway_stage.computed_destination",
+                "aws_api_gateway_stage",
+                {"access_log_settings": [{"format": "$context.status"}]},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [f.resource_address for f in report.findings] == [
+        "aws_api_gateway_stage.absent",
+        "aws_api_gateway_stage.empty",
+        "aws_api_gateway_stage.null",
+    ]
+    assert {(f.rule_id, f.attribute_path) for f in report.findings} == {
+        ("TFPG-APIGW-003", "access_log_settings")
+    }

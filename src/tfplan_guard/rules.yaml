@@ -208,3 +208,16 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-APIGW-003
+    name: ApiGatewayStageAccessLogging
+    title: API Gateway stage does not enable access logging
+    severity: high
+    resource_types:
+      - aws_api_gateway_stage
+    attribute_path: access_log_settings
+    predicate: apigw_stage_access_logging
+    remediation: >-
+      Add an access_log_settings block to the aws_api_gateway_stage resource with
+      destination_arn set to a CloudWatch Logs group ARN and format set to a JSON
+      access log format.
