@@ -318,6 +318,24 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_redshift.cluster",
+      "mode": "managed",
+      "type": "aws_redshift_cluster",
+      "name": "cluster",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-analytics",
+          "node_type": "ra3.xlplus",
+          "cluster_type": "single-node",
+          "encrypted": true,
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/example"
+        },
+        "after_unknown": {"arn": true}
+      }
     }
   ]
 }
