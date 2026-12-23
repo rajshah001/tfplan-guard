@@ -235,6 +235,40 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_codebuild_project.privileged",
+      "mode": "managed",
+      "type": "aws_codebuild_project",
+      "name": "privileged",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-privileged-build",
+          "service_role": "arn:aws:iam::111122223333:role/example-codebuild",
+          "artifacts": [
+            {
+              "type": "NO_ARTIFACTS"
+            }
+          ],
+          "environment": [
+            {
+              "compute_type": "BUILD_GENERAL1_SMALL",
+              "image": "aws/codebuild/standard:7.0",
+              "privileged_mode": true,
+              "type": "LINUX_CONTAINER"
+            }
+          ],
+          "source": [
+            {
+              "type": "NO_SOURCE",
+              "buildspec": ""
+            }
+          ]
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
     }
   ]
 }
