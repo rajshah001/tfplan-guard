@@ -667,6 +667,23 @@ def cloudtrail_log_validation(
     )
 
 
+def qldb_standard_permissions(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    mode = values.get("permissions_mode")
+    if mode != "ALLOW_ALL":
+        return None
+    return PredicateViolation(
+        attribute_path="permissions_mode",
+        message=f"QLDB ledger permissions_mode is {mode!r} (expected 'STANDARD').",
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +701,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "qldb_standard_permissions": qldb_standard_permissions,
 }

@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-QLDB-001
+    name: QLDBLedgerAllowAll
+    title: QLDB ledger uses the legacy ALLOW_ALL permissions mode
+    severity: high
+    resource_types:
+      - aws_qldb_ledger
+    attribute_path: permissions_mode
+    predicate: qldb_standard_permissions
+    remediation: >-
+      Set permissions_mode = "STANDARD" on the aws_qldb_ledger resource and grant
+      PartiQL access through fine-grained IAM policies on ledger tables.

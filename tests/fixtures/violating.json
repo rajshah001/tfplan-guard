@@ -235,6 +235,22 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_qldb_ledger.allow_all",
+      "mode": "managed",
+      "type": "aws_qldb_ledger",
+      "name": "allow_all",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-ledger",
+          "deletion_protection": true,
+          "permissions_mode": "ALLOW_ALL"
+        },
+        "after_unknown": {"arn": true}
+      }
     }
   ]
 }
