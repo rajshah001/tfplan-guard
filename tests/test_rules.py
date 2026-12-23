@@ -324,6 +324,93 @@ def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:
     assert [f.resource_address for f in report.findings] == ["aws_instance.missing_opts"]
 
 
+def test_ebs_inline_block_devices_fail_only_on_explicit_false() -> None:
+    imdsv2 = [{"http_endpoint": "enabled", "http_tokens": "required"}]
+    plan_dict = _make_plan(
+        [
+            # First offending block is reported (root before data volumes)
+            _create_change(
+                "aws_instance.root_unencrypted",
+                "aws_instance",
+                {
+                    "metadata_options": imdsv2,
+                    "root_block_device": [{"encrypted": False}],
+                    "ebs_block_device": [{"device_name": "/dev/sdf", "encrypted": False}],
+                },
+            ),
+            # Root inherits the AMI; the second data volume opts out
+            _create_change(
+                "aws_instance.data_unencrypted",
+                "aws_instance",
+                {
+                    "metadata_options": imdsv2,
+                    "root_block_device": [{"volume_size": 20}],
+                    "ebs_block_device": [
+                        {"device_name": "/dev/sdf", "encrypted": True},
+                        {"device_name": "/dev/sdg", "encrypted": False},
+                    ],
+                },
+            ),
+            # Omitted, unknown (null), and true all pass
+            _create_change(
+                "aws_instance.inherits_ami",
+                "aws_instance",
+                {
+                    "metadata_options": imdsv2,
+                    "root_block_device": [{"volume_size": 20}],
+                    "ebs_block_device": [
+                        {"device_name": "/dev/sdf", "encrypted": None},
+                        {"device_name": "/dev/sdg", "encrypted": True},
+                    ],
+                },
+            ),
+            _create_change("aws_instance.no_volumes", "aws_instance", {"metadata_options": imdsv2}),
+            # aws_launch_template serializes encrypted as a string; mappings without ebs are skipped
+            _create_change(
+                "aws_launch_template.mapping_unencrypted",
+                "aws_launch_template",
+                {
+                    "block_device_mappings": [
+                        {"device_name": "/dev/xvda", "virtual_name": "ephemeral0"},
+                        {"device_name": "/dev/xvdb", "ebs": [], "virtual_name": "ephemeral1"},
+                        {"device_name": "/dev/xvdc", "ebs": [{"encrypted": "true"}]},
+                        {"device_name": "/dev/xvdd", "ebs": [{"encrypted": "false"}]},
+                    ]
+                },
+            ),
+            _create_change(
+                "aws_launch_template.mixed_case_unencrypted",
+                "aws_launch_template",
+                {"block_device_mappings": [{"ebs": [{"encrypted": "False"}]}]},
+            ),
+            _create_change(
+                "aws_launch_template.inherits_ami",
+                "aws_launch_template",
+                {
+                    "block_device_mappings": [
+                        {"device_name": "/dev/xvda", "ebs": [{"encrypted": "true"}]},
+                        {"device_name": "/dev/xvdb", "ebs": [{"volume_size": 50}]},
+                        {"device_name": "/dev/xvdc", "ebs": [{"encrypted": None}]},
+                    ]
+                },
+            ),
+            _create_change(
+                "aws_launch_template.no_mappings",
+                "aws_launch_template",
+                {"block_device_mappings": []},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert {f.resource_address: f.attribute_path for f in report.findings} == {
+        "aws_instance.root_unencrypted": "root_block_device[0].encrypted",
+        "aws_instance.data_unencrypted": "ebs_block_device[1].encrypted",
+        "aws_launch_template.mapping_unencrypted": "block_device_mappings[3].ebs[0].encrypted",
+        "aws_launch_template.mixed_case_unencrypted": "block_device_mappings[0].ebs[0].encrypted",
+    }
+    assert {f.rule_id for f in report.findings} == {"TFPG-EBS-003"}
+
+
 def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
     # Mount target referencing unknown FS ID not present in plan -> fails
     unknown_mt = _make_plan(

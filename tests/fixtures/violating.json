@@ -93,6 +93,34 @@
       }
     },
     {
+      "address": "aws_launch_template.unencrypted_mapping",
+      "mode": "managed",
+      "type": "aws_launch_template",
+      "name": "unencrypted_mapping",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-unencrypted-lt",
+          "image_id": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "block_device_mappings": [
+            {
+              "device_name": "/dev/xvdb",
+              "ebs": [
+                {
+                  "encrypted": "false",
+                  "volume_size": 50,
+                  "volume_type": "gp3"
+                }
+              ]
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_rds_cluster.aurora",
       "mode": "managed",
       "type": "aws_rds_cluster",

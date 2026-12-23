@@ -95,6 +95,20 @@ rules:
       Set encrypted = true (and optionally specify a customer-managed kms_key_id)
       on the aws_ebs_volume resource.
 
+  - id: TFPG-EBS-003
+    name: EbsInlineVolumeEncrypted
+    title: EC2 instance or launch template explicitly disables encryption on an inline EBS volume
+    severity: high
+    resource_types:
+      - aws_instance
+      - aws_launch_template
+    attribute_path: root_block_device[0].encrypted
+    predicate: ebs_block_device_encryption
+    remediation: >-
+      Remove encrypted = false from the offending root_block_device, ebs_block_device,
+      or block_device_mappings ebs block, or set encrypted = true. Omitting encrypted
+      inherits the AMI and the account-level default EBS encryption setting.
+
   - id: TFPG-RDS-001
     name: RdsStorageEncrypted
     title: RDS instance or Aurora cluster storage is not encrypted

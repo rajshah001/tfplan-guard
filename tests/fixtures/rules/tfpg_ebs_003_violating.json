@@ -1,0 +1,60 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_instance.unencrypted_volumes",
+      "mode": "managed",
+      "type": "aws_instance",
+      "name": "unencrypted_volumes",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "ami": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "metadata_options": [
+            {
+              "http_endpoint": "enabled",
+              "http_tokens": "required"
+            }
+          ],
+          "root_block_device": [
+            {
+              "delete_on_termination": true,
+              "encrypted": false,
+              "volume_size": 20,
+              "volume_type": "gp3"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_launch_template.unencrypted_mapping",
+      "mode": "managed",
+      "type": "aws_launch_template",
+      "name": "unencrypted_mapping",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-unencrypted-lt",
+          "image_id": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "block_device_mappings": [
+            {
+              "device_name": "/dev/xvdb",
+              "ebs": [
+                {
+                  "encrypted": "false",
+                  "volume_size": 50,
+                  "volume_type": "gp3"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
