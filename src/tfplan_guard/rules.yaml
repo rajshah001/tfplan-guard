@@ -95,6 +95,18 @@ rules:
       Set encrypted = true (and optionally specify a customer-managed kms_key_id)
       on the aws_ebs_volume resource.
 
+  - id: TFPG-EBS-002
+    name: EbsEncryptionByDefault
+    title: EBS encryption by default is not enabled
+    severity: high
+    resource_types:
+      - aws_ebs_encryption_by_default
+    attribute_path: enabled
+    predicate: ebs_encryption_by_default
+    remediation: >-
+      Set enabled = true on the aws_ebs_encryption_by_default resource so new
+      EBS volumes are encrypted by default.
+
   - id: TFPG-RDS-001
     name: RdsStorageEncrypted
     title: RDS instance or Aurora cluster storage is not encrypted

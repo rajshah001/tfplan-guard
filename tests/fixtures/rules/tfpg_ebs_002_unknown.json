@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ebs_encryption_by_default.unknown",
+      "mode": "managed",
+      "type": "aws_ebs_encryption_by_default",
+      "name": "unknown",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {},
+        "after_unknown": {
+          "enabled": true,
+          "id": true
+        }
+      }
+    }
+  ]
+}
