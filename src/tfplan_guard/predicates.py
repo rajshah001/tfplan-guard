@@ -393,6 +393,29 @@ def security_group_public_ingress(
     return None
 
 
+def default_security_group_rules(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    ingress = _as_block_list(values.get("ingress"))
+    egress = _as_block_list(values.get("egress"))
+    if not ingress and not egress:
+        return None
+    rule_counts = [
+        f"{len(rules)} inline {name} rule(s)"
+        for name, rules in (("ingress", ingress), ("egress", egress))
+        if rules
+    ]
+    return PredicateViolation(
+        attribute_path="ingress" if ingress else "egress",
+        message=f"Default security group carries {' and '.join(rule_counts)}.",
+    )
+
+
 def ec2_imdsv2(
     _resource_type: str,
     values: dict[str, Any],
@@ -673,6 +696,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "s3_public_policy": s3_public_policy,
     "s3_encryption": s3_encryption,
     "security_group_public_ingress": security_group_public_ingress,
+    "default_security_group_rules": default_security_group_rules,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
     "rds_encrypted": rds_encrypted,

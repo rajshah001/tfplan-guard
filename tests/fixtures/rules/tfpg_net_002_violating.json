@@ -1,0 +1,44 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_default_security_group.default",
+      "mode": "managed",
+      "type": "aws_default_security_group",
+      "name": "default",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "vpc_id": "vpc-0123456789abcdef0",
+          "ingress": [
+            {
+              "cidr_blocks": [],
+              "description": "",
+              "from_port": 0,
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "protocol": "-1",
+              "security_groups": [],
+              "self": true,
+              "to_port": 0
+            }
+          ],
+          "egress": [
+            {
+              "cidr_blocks": ["0.0.0.0/0"],
+              "description": "",
+              "from_port": 0,
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "protocol": "-1",
+              "security_groups": [],
+              "self": false,
+              "to_port": 0
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
