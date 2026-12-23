@@ -1,0 +1,18 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_iam_account_password_policy.strong",
+      "mode": "managed",
+      "type": "aws_iam_account_password_policy",
+      "name": "strong",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "minimum_password_length": 14
+        }
+      }
+    }
+  ]
+}

@@ -199,6 +199,20 @@
       }
     },
     {
+      "address": "aws_iam_account_password_policy.weak",
+      "mode": "managed",
+      "type": "aws_iam_account_password_policy",
+      "name": "weak",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "minimum_password_length": 6
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_eks_cluster.prod",
       "mode": "managed",
       "type": "aws_eks_cluster",
