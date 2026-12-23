@@ -437,6 +437,22 @@ def ebs_encrypted(
     )
 
 
+def docdb_storage_encrypted(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if values.get("storage_encrypted") is False:
+        return PredicateViolation(
+            attribute_path="storage_encrypted",
+            message="DocumentDB cluster storage_encrypted is False (expected true).",
+        )
+    return None
+
+
 def rds_encrypted(
     resource_type: str,
     values: dict[str, Any],
@@ -675,6 +691,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "security_group_public_ingress": security_group_public_ingress,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
+    "docdb_storage_encrypted": docdb_storage_encrypted,
     "rds_encrypted": rds_encrypted,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
