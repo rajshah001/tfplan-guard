@@ -169,6 +169,21 @@
       }
     },
     {
+      "address": "aws_ecs_task_definition.host_web",
+      "mode": "managed",
+      "type": "aws_ecs_task_definition",
+      "name": "host_web",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "family": "example-host-web",
+          "network_mode": "host"
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_iam_policy.overprivileged",
       "mode": "managed",
       "type": "aws_iam_policy",

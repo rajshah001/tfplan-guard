@@ -409,3 +409,44 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_ecs_host_network_mode_only_host_fires_and_other_values_pass() -> None:
+    computed_mode = _create_change(
+        "aws_ecs_task_definition.computed_mode", "aws_ecs_task_definition", {}
+    )
+    computed_mode["change"]["after_unknown"] = {"network_mode": True}
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_ecs_task_definition.host", "aws_ecs_task_definition", {"network_mode": "host"}
+            ),
+            _create_change(
+                "aws_ecs_task_definition.host_upper",
+                "aws_ecs_task_definition",
+                {"network_mode": "HOST"},
+            ),
+            _create_change(
+                "aws_ecs_task_definition.bridge",
+                "aws_ecs_task_definition",
+                {"network_mode": "bridge"},
+            ),
+            _create_change(
+                "aws_ecs_task_definition.awsvpc",
+                "aws_ecs_task_definition",
+                {"network_mode": "awsvpc"},
+            ),
+            _create_change("aws_ecs_task_definition.unset", "aws_ecs_task_definition", {}),
+            computed_mode,
+        ]
+    )
+    report = _evaluate(plan_dict)
+    # All six are evaluated; only the two host spellings produce a finding.
+    assert report.resources_evaluated == 6
+    assert [f.rule_id for f in report.findings] == ["TFPG-ECS-002", "TFPG-ECS-002"]
+    assert [f.resource_address for f in report.findings] == [
+        "aws_ecs_task_definition.host",
+        "aws_ecs_task_definition.host_upper",
+    ]
+    assert report.findings[0].attribute_path == "network_mode"
+    assert not report.passed

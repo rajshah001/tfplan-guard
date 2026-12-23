@@ -667,6 +667,23 @@ def cloudtrail_log_validation(
     )
 
 
+def ecs_host_network_mode(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    network_mode = values.get("network_mode")
+    if isinstance(network_mode, str) and network_mode.lower() == "host":
+        return PredicateViolation(
+            attribute_path="network_mode",
+            message=f"ECS task definition network_mode is {network_mode!r} (expected 'awsvpc').",
+        )
+    return None
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +701,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "ecs_host_network_mode": ecs_host_network_mode,
 }
