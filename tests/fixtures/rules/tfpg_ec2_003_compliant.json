@@ -1,0 +1,47 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_launch_configuration.imds_v2",
+      "mode": "managed",
+      "type": "aws_launch_configuration",
+      "name": "imds_v2",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-imds-v2",
+          "image_id": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "metadata_options": [
+            {
+              "http_endpoint": "enabled",
+              "http_tokens": "required"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_launch_configuration.imds_disabled",
+      "mode": "managed",
+      "type": "aws_launch_configuration",
+      "name": "imds_disabled",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-imds-disabled",
+          "image_id": "ami-0123456789abcdef0",
+          "instance_type": "t3.micro",
+          "metadata_options": [
+            {
+              "http_endpoint": "disabled",
+              "http_tokens": "optional"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
