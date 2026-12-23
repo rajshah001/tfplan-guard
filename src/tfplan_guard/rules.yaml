@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-DMS-001
+    name: DmsReplicationInstancePublic
+    title: DMS replication instance is publicly accessible
+    severity: high
+    resource_types:
+      - aws_dms_replication_instance
+    attribute_path: publicly_accessible
+    predicate: dms_replication_instance_public
+    remediation: >-
+      Set publicly_accessible = false on the aws_dms_replication_instance resource
+      and reach the instance through its replication subnet group.

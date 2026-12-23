@@ -251,3 +251,30 @@ def test_cross_resource_update_removing_s3_pab_fires_as_regression() -> None:
     assert report.findings[0].rule_id == "TFPG-S3-001"
     assert report.findings[0].resource_address == "aws_s3_bucket.app"
     assert report.findings[0].change_status == "regression"
+
+
+def test_dms_update_regression_and_persisting_statuses() -> None:
+    def change(name: str, before: bool, after: bool):
+        return {
+            "address": f"aws_dms_replication_instance.{name}",
+            "mode": "managed",
+            "type": "aws_dms_replication_instance",
+            "name": name,
+            "change": {
+                "actions": ["update"],
+                "before": {"publicly_accessible": before},
+                "after": {"publicly_accessible": after},
+            },
+        }
+
+    report = _eval(
+        [
+            change("exposed", before=False, after=True),
+            change("still_public", before=True, after=True),
+            change("locked_down", before=True, after=False),
+        ]
+    )
+    assert [(f.resource_address, f.change_status) for f in report.findings] == [
+        ("aws_dms_replication_instance.exposed", "regression"),
+        ("aws_dms_replication_instance.still_public", "persisting"),
+    ]

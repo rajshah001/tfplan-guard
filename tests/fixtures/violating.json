@@ -235,6 +235,22 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_dms_replication_instance.public",
+      "mode": "managed",
+      "type": "aws_dms_replication_instance",
+      "name": "public",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "replication_instance_id": "example-public",
+          "replication_instance_class": "dms.t3.micro",
+          "publicly_accessible": true
+        },
+        "after_unknown": {"arn": true}
+      }
     }
   ]
 }

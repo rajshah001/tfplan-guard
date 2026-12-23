@@ -409,3 +409,47 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_dms_rule_catalog_metadata() -> None:
+    rule = next(r for r in load_bundled_rules() if r.id == "TFPG-DMS-001")
+    assert rule.name == "DmsReplicationInstancePublic"
+    assert rule.severity == "high"
+    assert rule.resource_types == ("aws_dms_replication_instance",)
+    assert rule.attribute_path == "publicly_accessible"
+    assert rule.predicate == "dms_replication_instance_public"
+    assert "publicly_accessible = false" in rule.remediation
+    assert "replication subnet group" in rule.remediation
+
+
+def test_dms_public_access_fails_only_on_exact_boolean_true() -> None:
+    def change(name: str, after: dict[str, Any], after_unknown: dict[str, Any] | None = None):
+        entry = _create_change(
+            f"aws_dms_replication_instance.{name}", "aws_dms_replication_instance", after
+        )
+        if after_unknown is not None:
+            entry["change"]["after_unknown"] = after_unknown
+        return entry
+
+    report = _evaluate(
+        _make_plan(
+            [
+                change("public", {"publicly_accessible": True}),
+                change("private", {"publicly_accessible": False}),
+                change("omitted", {}),
+                change("null", {"publicly_accessible": None}),
+                # A known-after-apply value is null in change.after and flagged in after_unknown.
+                change(
+                    "unknown",
+                    {"publicly_accessible": None},
+                    after_unknown={"publicly_accessible": True},
+                ),
+                change("string", {"publicly_accessible": "true"}),
+                change("integer", {"publicly_accessible": 1}),
+            ]
+        )
+    )
+    assert [(f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("aws_dms_replication_instance.public", "publicly_accessible")
+    ]
+    assert report.resources_evaluated == 7
