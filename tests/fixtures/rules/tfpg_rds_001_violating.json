@@ -12,7 +12,8 @@
         "after": {
           "identifier": "example-db",
           "engine": "postgres",
-          "storage_encrypted": false
+          "storage_encrypted": false,
+          "deletion_protection": true
         }
       }
     }

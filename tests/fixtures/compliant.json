@@ -166,7 +166,8 @@
         "after": {
           "identifier": "example-primary",
           "engine": "postgres",
-          "storage_encrypted": true
+          "storage_encrypted": true,
+          "deletion_protection": true
         },
         "after_unknown": {"id": true}
       }
@@ -182,7 +183,8 @@
         "after": {
           "cluster_identifier": "example-aurora",
           "engine": "aurora-postgresql",
-          "storage_encrypted": true
+          "storage_encrypted": true,
+          "deletion_protection": true
         },
         "after_unknown": {"id": true}
       }

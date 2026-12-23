@@ -456,6 +456,25 @@ def rds_encrypted(
     )
 
 
+def rds_deletion_protection(
+    resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if values.get("deletion_protection") is True:
+        return None
+    label = "Aurora/RDS cluster" if resource_type == "aws_rds_cluster" else "RDS instance"
+    return PredicateViolation(
+        attribute_path="deletion_protection",
+        message=(
+            f"{label} deletion_protection is {values.get('deletion_protection')!r} (expected true)."
+        ),
+    )
+
+
 def elasticache_encrypted(
     _resource_type: str,
     values: dict[str, Any],
@@ -676,6 +695,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
     "rds_encrypted": rds_encrypted,
+    "rds_deletion_protection": rds_deletion_protection,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
     "efs_encrypted": efs_encrypted,

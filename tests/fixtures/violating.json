@@ -103,7 +103,8 @@
         "after": {
           "cluster_identifier": "example-aurora",
           "engine": "aurora-postgresql",
-          "storage_encrypted": false
+          "storage_encrypted": false,
+          "deletion_protection": false
         },
         "after_unknown": {"id": true}
       }

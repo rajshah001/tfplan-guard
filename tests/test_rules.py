@@ -409,3 +409,51 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_rds_deletion_protection_fixtures_flag_false_and_absent_only() -> None:
+    def _fixture_findings(kind: str) -> list[tuple[str, str, str]]:
+        fixture_path = RULE_FIXTURES_DIR / f"tfpg_rds_004_{kind}.json"
+        plan = load_plan_text(fixture_path.read_text(encoding="utf-8"), source=str(fixture_path))
+        report = evaluate_plan(plan, load_bundled_rules())
+        return [(f.rule_id, f.resource_address, f.message) for f in report.findings]
+
+    assert _fixture_findings("violating") == [
+        (
+            "TFPG-RDS-004",
+            "aws_db_instance.unprotected",
+            "RDS instance deletion_protection is False (expected true).",
+        ),
+        (
+            "TFPG-RDS-004",
+            "aws_rds_cluster.aurora",
+            "Aurora/RDS cluster deletion_protection is None (expected true).",
+        ),
+    ]
+    assert _fixture_findings("compliant") == []
+
+
+@pytest.mark.parametrize(
+    "after,after_unknown,violates",
+    [
+        ({"deletion_protection": True}, {}, False),
+        ({"deletion_protection": False}, {}, True),
+        ({}, {}, True),
+        # An attribute left unset in config is encoded as null in real plan JSON.
+        ({"deletion_protection": None}, {}, True),
+        ({}, {"deletion_protection": True}, True),
+    ],
+    ids=["true", "false", "absent", "null", "unknown"],
+)
+@pytest.mark.parametrize("res_type", ["aws_db_instance", "aws_rds_cluster"])
+def test_rds_deletion_protection_passes_only_on_exact_true(
+    res_type: str, after: dict[str, Any], after_unknown: dict[str, Any], violates: bool
+) -> None:
+    # storage_encrypted = true keeps TFPG-RDS-001 quiet so only TFPG-RDS-004 can fire.
+    change = _create_change(f"{res_type}.db", res_type, {"storage_encrypted": True, **after})
+    change["change"]["after_unknown"] = after_unknown
+    report = _evaluate(_make_plan([change]))
+    assert bool(report.findings) is violates
+    for finding in report.findings:
+        assert finding.rule_id == "TFPG-RDS-004"
+        assert finding.attribute_path == "deletion_protection"

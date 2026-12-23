@@ -108,6 +108,17 @@ rules:
       Set storage_encrypted = true (and optionally configure kms_key_id) on the
       aws_db_instance or aws_rds_cluster resource.
 
+  - id: TFPG-RDS-004
+    name: RdsDeletionProtection
+    title: RDS instance or Aurora cluster does not have deletion protection enabled
+    severity: medium
+    resource_types:
+      - aws_db_instance
+      - aws_rds_cluster
+    attribute_path: deletion_protection
+    predicate: rds_deletion_protection
+    remediation: Set deletion_protection = true
+
   - id: TFPG-CACHE-001
     name: ElastiCacheAtRestEncryption
     title: ElastiCache replication group is not encrypted at rest
