@@ -208,3 +208,22 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-IAM-005
+    name: IamPasswordPolicyComposition
+    title: IAM account password policy missing character class or password reuse requirements
+    severity: medium
+    resource_types:
+      - aws_iam_account_password_policy
+    attribute_path: require_lowercase_characters, require_uppercase_characters, require_numbers, require_symbols, password_reuse_prevention
+    predicate: iam_password_policy_composition
+    params:
+      require_lowercase: true
+      require_uppercase: true
+      require_numbers: true
+      require_symbols: true
+      min_password_reuse_prevention: 24
+    remediation: >-
+      Set require_lowercase_characters = true, require_uppercase_characters = true,
+      require_numbers = true, require_symbols = true, and password_reuse_prevention to at
+      least 24 (the default minimum) on the aws_iam_account_password_policy resource.

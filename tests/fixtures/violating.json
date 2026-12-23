@@ -235,6 +235,25 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_iam_account_password_policy.permissive",
+      "mode": "managed",
+      "type": "aws_iam_account_password_policy",
+      "name": "permissive",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "minimum_password_length": 8,
+          "require_lowercase_characters": true,
+          "require_uppercase_characters": true,
+          "require_numbers": false,
+          "require_symbols": false,
+          "password_reuse_prevention": 0
+        },
+        "after_unknown": {"id": true}
+      }
     }
   ]
 }

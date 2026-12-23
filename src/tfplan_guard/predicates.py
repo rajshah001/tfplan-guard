@@ -6,7 +6,7 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from tfplan_guard.models import PredicateViolation
+from tfplan_guard.models import ConfigError, PredicateViolation
 from tfplan_guard.plan import PlanContext
 
 PredicateFn = Callable[
@@ -38,6 +38,14 @@ _SCOPING_CONDITION_KEYS = frozenset(
         "aws:sourcevpc",
         "aws:sourcevpce",
     }
+)
+# (rule param, aws_iam_account_password_policy attribute); the provider spells the
+# lowercase and uppercase flags "..._characters".
+_PASSWORD_CLASS_PARAMS = (
+    ("require_lowercase", "require_lowercase_characters"),
+    ("require_uppercase", "require_uppercase_characters"),
+    ("require_numbers", "require_numbers"),
+    ("require_symbols", "require_symbols"),
 )
 
 
@@ -667,6 +675,43 @@ def cloudtrail_log_validation(
     )
 
 
+def iam_password_policy_composition(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    params: dict[str, Any],
+) -> PredicateViolation | None:
+    min_reuse = params.get("min_password_reuse_prevention", 24)
+    if isinstance(min_reuse, bool) or not isinstance(min_reuse, int):
+        raise ConfigError(
+            f"Rule param 'min_password_reuse_prevention' must be an integer, got {min_reuse!r}."
+        )
+    # A character class is required unless its param is exactly false.
+    problems = [
+        (attr, f"is {values.get(attr)!r} (expected true)")
+        for param, attr in _PASSWORD_CLASS_PARAMS
+        if params.get(param) is not False and values.get(attr) is not True
+    ]
+    reuse = values.get("password_reuse_prevention")
+    reuse_ok = isinstance(reuse, int) and not isinstance(reuse, bool) and reuse >= min_reuse
+    if not reuse_ok:
+        problems.append(
+            ("password_reuse_prevention", f"is {reuse!r} (expected integer >= {min_reuse})")
+        )
+    if not problems:
+        return None
+    return PredicateViolation(
+        attribute_path=problems[0][0],
+        message=(
+            "IAM account password policy requirement(s) not met: "
+            + "; ".join(f"{attr} {detail}" for attr, detail in problems)
+            + "."
+        ),
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +729,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "iam_password_policy_composition": iam_password_policy_composition,
 }
