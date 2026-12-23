@@ -251,3 +251,69 @@ def test_cross_resource_update_removing_s3_pab_fires_as_regression() -> None:
     assert report.findings[0].rule_id == "TFPG-S3-001"
     assert report.findings[0].resource_address == "aws_s3_bucket.app"
     assert report.findings[0].change_status == "regression"
+
+
+def test_apigw_tls_policy_update_regression_persisting_and_remediation() -> None:
+    report = _eval(
+        [
+            {
+                "address": "aws_api_gateway_domain_name.regressed",
+                "mode": "managed",
+                "type": "aws_api_gateway_domain_name",
+                "name": "regressed",
+                "change": {
+                    "actions": ["update"],
+                    "before": {"security_policy": "TLS_1_2"},
+                    "after": {"security_policy": "TLS_1_0"},
+                },
+            },
+            {
+                "address": "aws_api_gateway_domain_name.fixed",
+                "mode": "managed",
+                "type": "aws_api_gateway_domain_name",
+                "name": "fixed",
+                "change": {
+                    "actions": ["update"],
+                    "before": {"security_policy": "TLS_1_0"},
+                    "after": {"security_policy": "TLS_1_2"},
+                },
+            },
+            {
+                "address": "aws_apigatewayv2_domain_name.persisting",
+                "mode": "managed",
+                "type": "aws_apigatewayv2_domain_name",
+                "name": "persisting",
+                "change": {
+                    "actions": ["update"],
+                    "before": {
+                        "domain_name_configuration": [{"security_policy": "TLS_1_0"}],
+                        "tags": {"Environment": "dev"},
+                    },
+                    "after": {
+                        "domain_name_configuration": [{"security_policy": "TLS_1_0"}],
+                        "tags": {"Environment": "prod"},
+                    },
+                },
+            },
+            {
+                "address": "aws_apigatewayv2_domain_name.fixed",
+                "mode": "managed",
+                "type": "aws_apigatewayv2_domain_name",
+                "name": "fixed",
+                "change": {
+                    "actions": ["update"],
+                    "before": {"domain_name_configuration": [{"security_policy": "TLS_1_0"}]},
+                    "after": {"domain_name_configuration": [{"security_policy": "TLS_1_2"}]},
+                },
+            },
+        ]
+    )
+    assert report.resources_evaluated == 4
+    assert {f.rule_id for f in report.findings} == {"TFPG-APIGW-002"}
+    assert {f.resource_address: (f.change_status, f.attribute_path) for f in report.findings} == {
+        "aws_api_gateway_domain_name.regressed": ("regression", "security_policy"),
+        "aws_apigatewayv2_domain_name.persisting": (
+            "persisting",
+            "domain_name_configuration[0].security_policy",
+        ),
+    }
