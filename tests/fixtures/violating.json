@@ -235,6 +235,22 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_memorydb_cluster.cache",
+      "mode": "managed",
+      "type": "aws_memorydb_cluster",
+      "name": "cache",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-memorydb",
+          "acl_name": "open-access",
+          "tls_enabled": false
+        },
+        "after_unknown": {"arn": true}
+      }
     }
   ]
 }

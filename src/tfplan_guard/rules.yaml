@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-MEMORYDB-001
+    name: MemoryDbTlsEnabled
+    title: MemoryDB cluster has TLS disabled
+    severity: high
+    resource_types:
+      - aws_memorydb_cluster
+    attribute_path: tls_enabled
+    predicate: memorydb_tls_enabled
+    remediation: >-
+      Set tls_enabled = true (or omit it to accept the default of true) on the
+      aws_memorydb_cluster resource so in-transit traffic is encrypted.

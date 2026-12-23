@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_memorydb_cluster.no_tls",
+      "mode": "managed",
+      "type": "aws_memorydb_cluster",
+      "name": "no_tls",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-memorydb",
+          "acl_name": "open-access",
+          "tls_enabled": false
+        }
+      }
+    }
+  ]
+}

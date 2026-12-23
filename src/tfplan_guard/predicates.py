@@ -667,6 +667,26 @@ def cloudtrail_log_validation(
     )
 
 
+def memorydb_tls_enabled(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    # Unlike the other "expected true" predicates, unset (null) or unknown is compliant:
+    # MemoryDB enables TLS by default, so only an explicit false violates.
+    if values.get("tls_enabled") is False:
+        return PredicateViolation(
+            attribute_path="tls_enabled",
+            message=(
+                "MemoryDB cluster tls_enabled is False (TLS is enabled by default when unset)."
+            ),
+        )
+    return None
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +704,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "memorydb_tls_enabled": memorydb_tls_enabled,
 }

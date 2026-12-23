@@ -409,3 +409,84 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_memorydb_fixture_pair_reports_only_explicit_false() -> None:
+    violating_path = RULE_FIXTURES_DIR / "tfpg_memorydb_001_violating.json"
+    violating = evaluate_plan(
+        load_plan_text(violating_path.read_text(encoding="utf-8"), source=str(violating_path)),
+        load_bundled_rules(),
+    )
+    assert [
+        (f.rule_id, f.resource_address, f.severity, f.attribute_path) for f in violating.findings
+    ] == [("TFPG-MEMORYDB-001", "aws_memorydb_cluster.no_tls", "high", "tls_enabled")]
+
+    compliant_path = RULE_FIXTURES_DIR / "tfpg_memorydb_001_compliant.json"
+    compliant = evaluate_plan(
+        load_plan_text(compliant_path.read_text(encoding="utf-8"), source=str(compliant_path)),
+        load_bundled_rules(),
+    )
+    assert compliant.resources_evaluated == 2
+    assert compliant.findings == []
+
+
+def test_memorydb_tls_unset_null_and_unknown_stay_clean() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change("aws_memorydb_cluster.absent", "aws_memorydb_cluster", {"name": "a"}),
+            _create_change(
+                "aws_memorydb_cluster.null", "aws_memorydb_cluster", {"tls_enabled": None}
+            ),
+            {
+                "address": "aws_memorydb_cluster.unknown",
+                "mode": "managed",
+                "type": "aws_memorydb_cluster",
+                "name": "unknown",
+                "change": {
+                    "actions": ["create"],
+                    "before": None,
+                    "after": {"tls_enabled": None},
+                    "after_unknown": {"tls_enabled": True},
+                },
+            },
+            _create_change(
+                "aws_memorydb_cluster.true", "aws_memorydb_cluster", {"tls_enabled": True}
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert report.resources_evaluated == 4
+    assert report.findings == []
+
+
+def test_memorydb_tls_change_statuses() -> None:
+    def _replace(address: str, before: dict[str, Any], after: bool) -> dict[str, Any]:
+        return {
+            "address": address,
+            "mode": "managed",
+            "type": "aws_memorydb_cluster",
+            "name": address.split(".")[-1],
+            "change": {
+                "actions": ["delete", "create"],
+                "before": before,
+                "after": {"tls_enabled": after},
+            },
+        }
+
+    # tls_enabled forces replacement, so disabling TLS arrives as a replace.
+    report = _evaluate(
+        _make_plan(
+            [
+                _replace("aws_memorydb_cluster.regressed", {"tls_enabled": True}, False),
+                _replace("aws_memorydb_cluster.from_default", {}, False),
+                _replace("aws_memorydb_cluster.persisting", {"tls_enabled": False}, False),
+                _replace("aws_memorydb_cluster.remediated", {"tls_enabled": False}, True),
+            ]
+        )
+    )
+    assert report.resources_evaluated == 4
+    assert [(f.resource_address, f.change_status) for f in report.findings] == [
+        ("aws_memorydb_cluster.from_default", "regression"),
+        ("aws_memorydb_cluster.persisting", "persisting"),
+        ("aws_memorydb_cluster.regressed", "regression"),
+    ]
