@@ -324,6 +324,58 @@ def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:
     assert [f.resource_address for f in report.findings] == ["aws_instance.missing_opts"]
 
 
+def test_msk_in_transit_only_fires_on_explicit_insecure_values() -> None:
+    # Unset values take the provider's secure defaults (client_broker = "TLS",
+    # in_cluster = true), so absent blocks and values unknown at plan time
+    # must stay clean.
+    def msk_cluster(address: str, **in_transit: Any) -> dict[str, Any]:
+        after = {
+            "cluster_name": "example-msk",
+            "encryption_info": [{"encryption_in_transit": [in_transit]}],
+        }
+        return _create_change(address, "aws_msk_cluster", after)
+
+    # Real plans omit values that are unknown at plan time and flag them in after_unknown.
+    unknown = msk_cluster("aws_msk_cluster.unknown")
+    unknown["change"]["after_unknown"] = {
+        "encryption_info": [
+            {"encryption_in_transit": [{"client_broker": True, "in_cluster": True}]}
+        ]
+    }
+    plan_dict = _make_plan(
+        [
+            msk_cluster("aws_msk_cluster.plaintext", client_broker="PLAINTEXT"),
+            msk_cluster("aws_msk_cluster.tls_plaintext", client_broker="TLS_PLAINTEXT"),
+            msk_cluster("aws_msk_cluster.no_in_cluster", client_broker="TLS", in_cluster=False),
+            msk_cluster("aws_msk_cluster.tls", client_broker="TLS", in_cluster=True),
+            msk_cluster("aws_msk_cluster.null_values", client_broker=None, in_cluster=None),
+            unknown,
+            _create_change("aws_msk_cluster.no_encryption_info", "aws_msk_cluster", {}),
+            _create_change(
+                "aws_msk_cluster.no_in_transit", "aws_msk_cluster", {"encryption_info": [{}]}
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.resource_address, f.rule_id, f.attribute_path) for f in report.findings] == [
+        (
+            "aws_msk_cluster.no_in_cluster",
+            "TFPG-MSK-001",
+            "encryption_info.encryption_in_transit.in_cluster",
+        ),
+        (
+            "aws_msk_cluster.plaintext",
+            "TFPG-MSK-001",
+            "encryption_info.encryption_in_transit.client_broker",
+        ),
+        (
+            "aws_msk_cluster.tls_plaintext",
+            "TFPG-MSK-001",
+            "encryption_info.encryption_in_transit.client_broker",
+        ),
+    ]
+
+
 def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
     # Mount target referencing unknown FS ID not present in plan -> fails
     unknown_mt = _make_plan(

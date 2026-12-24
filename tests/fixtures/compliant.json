@@ -188,6 +188,28 @@
       }
     },
     {
+      "address": "aws_msk_cluster.tls",
+      "mode": "managed",
+      "type": "aws_msk_cluster",
+      "name": "tls",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_name": "example-msk",
+          "kafka_version": "3.6.0",
+          "number_of_broker_nodes": 3,
+          "encryption_info": [
+            {
+              "encryption_at_rest_kms_key_arn": "arn:aws:kms:us-east-1:111122223333:key/example",
+              "encryption_in_transit": [{"client_broker": "TLS", "in_cluster": true}]
+            }
+          ]
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_elasticache_replication_group.sessions",
       "mode": "managed",
       "type": "aws_elasticache_replication_group",
