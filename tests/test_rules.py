@@ -409,3 +409,34 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_mq_broker_publicly_accessible_true_fails_while_false_null_or_missing_pass() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_mq_broker.public",
+                "aws_mq_broker",
+                {"broker_name": "example-public", "publicly_accessible": True},
+            ),
+            _create_change(
+                "aws_mq_broker.private",
+                "aws_mq_broker",
+                {"broker_name": "example-private", "publicly_accessible": False},
+            ),
+            _create_change(
+                "aws_mq_broker.null_value",
+                "aws_mq_broker",
+                {"broker_name": "example-null", "publicly_accessible": None},
+            ),
+            _create_change(
+                "aws_mq_broker.default",
+                "aws_mq_broker",
+                {"broker_name": "example-default"},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("TFPG-MQ-001", "aws_mq_broker.public", "publicly_accessible")
+    ]

@@ -235,6 +235,23 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_mq_broker.public",
+      "mode": "managed",
+      "type": "aws_mq_broker",
+      "name": "public",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "broker_name": "example-public",
+          "engine_type": "ActiveMQ",
+          "host_instance_type": "mq.t3.micro",
+          "publicly_accessible": true
+        },
+        "after_unknown": {"arn": true, "id": true, "instances": true}
+      }
     }
   ]
 }
