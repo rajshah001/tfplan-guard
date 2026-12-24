@@ -95,6 +95,18 @@ rules:
       Set encrypted = true (and optionally specify a customer-managed kms_key_id)
       on the aws_ebs_volume resource.
 
+  - id: TFPG-DOCDB-002
+    name: DocDbAuditLogs
+    title: DocumentDB cluster does not export audit logs to CloudWatch
+    severity: medium
+    resource_types:
+      - aws_docdb_cluster
+    attribute_path: enabled_cloudwatch_logs_exports
+    predicate: docdb_audit_logs
+    remediation: >-
+      Include "audit" in enabled_cloudwatch_logs_exports on the aws_docdb_cluster
+      resource.
+
   - id: TFPG-RDS-001
     name: RdsStorageEncrypted
     title: RDS instance or Aurora cluster storage is not encrypted

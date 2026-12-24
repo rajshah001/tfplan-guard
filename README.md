@@ -71,6 +71,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-NET-001` | `high` | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | `ingress.cidr_blocks` | Security group ingress must not expose `0.0.0.0/0` or `::/0` outside `allowed_ports` (default `[80, 443]`) |
 | `TFPG-EC2-001` | `high` | `aws_instance` | `metadata_options.http_tokens` | EC2 instance must enforce IMDSv2 (`http_tokens = "required"`) or disable IMDS |
 | `TFPG-EBS-001` | `high` | `aws_ebs_volume` | `encrypted` | EBS volume must enable encryption at rest (`encrypted = true`) |
+| `TFPG-DOCDB-002` | `medium` | `aws_docdb_cluster` | `enabled_cloudwatch_logs_exports` | DocumentDB cluster must export `audit` logs to CloudWatch (`enabled_cloudwatch_logs_exports` must include `audit`) |
 | `TFPG-RDS-001` | `high` | `aws_db_instance`, `aws_rds_cluster` | `storage_encrypted` | RDS instance or Aurora cluster must enable storage encryption (`storage_encrypted = true`) |
 | `TFPG-CACHE-001` | `high` | `aws_elasticache_replication_group` | `at_rest_encryption_enabled` | ElastiCache replication group must enable encryption at rest |
 | `TFPG-DDB-001` | `medium` | `aws_dynamodb_table` | `server_side_encryption.enabled` | DynamoDB table must enable `server_side_encryption` |
@@ -226,7 +227,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
             "actions": ["create"],
             "change_status": "created"
           },
-          "ruleIndex": 11
+          "ruleIndex": 12
         }
       ]
     }

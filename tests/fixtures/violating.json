@@ -93,6 +93,23 @@
       }
     },
     {
+      "address": "aws_docdb_cluster.analytics",
+      "mode": "managed",
+      "type": "aws_docdb_cluster",
+      "name": "analytics",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-docdb-analytics",
+          "engine": "docdb",
+          "storage_encrypted": true,
+          "enabled_cloudwatch_logs_exports": null
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
       "address": "aws_rds_cluster.aurora",
       "mode": "managed",
       "type": "aws_rds_cluster",

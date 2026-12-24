@@ -1,0 +1,37 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_docdb_cluster.audit_logs",
+      "mode": "managed",
+      "type": "aws_docdb_cluster",
+      "name": "audit_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-audit-logs",
+          "engine": "docdb",
+          "storage_encrypted": true,
+          "enabled_cloudwatch_logs_exports": ["audit"]
+        }
+      }
+    },
+    {
+      "address": "aws_docdb_cluster.full_logs",
+      "mode": "managed",
+      "type": "aws_docdb_cluster",
+      "name": "full_logs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-full-logs",
+          "engine": "docdb",
+          "storage_encrypted": true,
+          "enabled_cloudwatch_logs_exports": ["profiler", "audit"]
+        }
+      }
+    }
+  ]
+}
