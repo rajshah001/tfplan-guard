@@ -409,3 +409,40 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_neptune_cluster_storage_encrypted_true_false_and_missing() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_neptune_cluster.encrypted",
+                "aws_neptune_cluster",
+                {"cluster_identifier": "example-encrypted", "storage_encrypted": True},
+            ),
+            _create_change(
+                "aws_neptune_cluster.plaintext",
+                "aws_neptune_cluster",
+                {"cluster_identifier": "example-plaintext", "storage_encrypted": False},
+            ),
+            _create_change(
+                "aws_neptune_cluster.unset",
+                "aws_neptune_cluster",
+                {"cluster_identifier": "example-unset"},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.resource_address, f.attribute_path, f.message) for f in report.findings] == [
+        (
+            "aws_neptune_cluster.plaintext",
+            "storage_encrypted",
+            "Neptune cluster storage_encrypted is False (expected true).",
+        ),
+        (
+            "aws_neptune_cluster.unset",
+            "storage_encrypted",
+            "Neptune cluster storage_encrypted is None (expected true).",
+        ),
+    ]
+    assert {f.rule_id for f in report.findings} == {"TFPG-NEPTUNE-001"}
+    assert {f.severity for f in report.findings} == {"high"}

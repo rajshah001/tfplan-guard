@@ -108,6 +108,18 @@ rules:
       Set storage_encrypted = true (and optionally configure kms_key_id) on the
       aws_db_instance or aws_rds_cluster resource.
 
+  - id: TFPG-NEPTUNE-001
+    name: NeptuneStorageEncrypted
+    title: Neptune DB cluster storage is not encrypted
+    severity: high
+    resource_types:
+      - aws_neptune_cluster
+    attribute_path: storage_encrypted
+    predicate: neptune_encrypted
+    remediation: >-
+      Set storage_encrypted = true on the aws_neptune_cluster resource; AWS leaves
+      cluster storage unencrypted (false) by default.
+
   - id: TFPG-CACHE-001
     name: ElastiCacheAtRestEncryption
     title: ElastiCache replication group is not encrypted at rest

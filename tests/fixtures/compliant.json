@@ -188,6 +188,22 @@
       }
     },
     {
+      "address": "aws_neptune_cluster.graph",
+      "mode": "managed",
+      "type": "aws_neptune_cluster",
+      "name": "graph",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-graph",
+          "engine": "neptune",
+          "storage_encrypted": true
+        },
+        "after_unknown": {"arn": true}
+      }
+    },
+    {
       "address": "aws_elasticache_replication_group.sessions",
       "mode": "managed",
       "type": "aws_elasticache_replication_group",
