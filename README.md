@@ -69,6 +69,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-S3-003` | `critical` | `aws_s3_bucket`, `aws_s3_bucket_policy` | `policy` | S3 bucket policy must not allow unscoped wildcard `Principal: "*"` |
 | `TFPG-S3-004` | `high` | `aws_s3_bucket`, `aws_s3_bucket_server_side_encryption_configuration` | `server_side_encryption_configuration` | S3 bucket must configure server-side encryption (`AES256`, `aws:kms`, or `aws:kms:dsse`) |
 | `TFPG-NET-001` | `high` | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | `ingress.cidr_blocks` | Security group ingress must not expose `0.0.0.0/0` or `::/0` outside `allowed_ports` (default `[80, 443]`) |
+| `TFPG-SG-001` | `critical` | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | `ingress.cidr_blocks` | Security group ingress must not allow `0.0.0.0/0` or `::/0` on admin ports `22` (SSH) or `3389` (RDP), including port ranges and all-protocol rules that cover them |
 | `TFPG-EC2-001` | `high` | `aws_instance` | `metadata_options.http_tokens` | EC2 instance must enforce IMDSv2 (`http_tokens = "required"`) or disable IMDS |
 | `TFPG-EBS-001` | `high` | `aws_ebs_volume` | `encrypted` | EBS volume must enable encryption at rest (`encrypted = true`) |
 | `TFPG-RDS-001` | `high` | `aws_db_instance`, `aws_rds_cluster` | `storage_encrypted` | RDS instance or Aurora cluster must enable storage encryption (`storage_encrypted = true`) |
@@ -80,6 +81,8 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
 | `TFPG-CT-001` | `medium` | `aws_cloudtrail` | `enable_log_file_validation` | CloudTrail trail must enable log file validation (`enable_log_file_validation = true`) |
+
+`TFPG-SG-001` intentionally overlaps `TFPG-NET-001`: admin ports fall outside the default `allowed_ports`, so a security group that exposes SSH or RDP to the world fails both rules. Exceptions are scoped per rule, so waiving one does not waive the other.
 
 ## Configuration & Accountable Exceptions
 
@@ -130,11 +133,15 @@ Observed output from `python -m tfplan_guard tests/fixtures/rules/tfpg_net_001_v
 ```text
 RULE          SEVERITY  RESOURCE                     ATTRIBUTE               REMEDIATION
 ------------  --------  ---------------------------  ----------------------  --------------------------------------------------------
+TFPG-SG-001   CRITICAL  aws_security_group.open_ssh  ingress[0].cidr_blocks  Restrict ingress on ports 22 (SSH) and 3389 (RDP) to
+                                                                             trusted CIDR ranges such as a VPN or bastion host, or
+                                                                             remove the rule and use AWS Systems Manager Session
+                                                                             Manager for administrative access.
 TFPG-NET-001  HIGH      aws_security_group.open_ssh  ingress[0].cidr_blocks  Restrict ingress CIDR blocks from 0.0.0.0/0 or ::/0 to
                                                                              specific trusted ranges or limit public exposure to
                                                                              allowlisted ports only.
 
-FAIL: 1 violation(s) across 1 resource(s) [high=1] (evaluated=1, ignored=0, fail-on=low).
+FAIL: 2 violation(s) across 1 resource(s) [critical=1, high=1] (evaluated=1, ignored=0, fail-on=low).
 ```
 
 Observed output from `python -m tfplan_guard tests/fixtures/compliant.json`:
@@ -226,7 +233,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
             "actions": ["create"],
             "change_status": "created"
           },
-          "ruleIndex": 11
+          "ruleIndex": 12
         }
       ]
     }

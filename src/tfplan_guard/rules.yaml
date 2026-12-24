@@ -71,6 +71,21 @@ rules:
       Restrict ingress CIDR blocks from 0.0.0.0/0 or ::/0 to specific trusted
       ranges or limit public exposure to allowlisted ports only.
 
+  - id: TFPG-SG-001
+    name: SecurityGroupPublicAdminPort
+    title: Security group allows public ingress on admin port 22 (SSH) or 3389 (RDP)
+    severity: critical
+    resource_types:
+      - aws_security_group
+      - aws_security_group_rule
+      - aws_vpc_security_group_ingress_rule
+    attribute_path: ingress.cidr_blocks
+    predicate: security_group_admin_port_ingress
+    remediation: >-
+      Restrict ingress on ports 22 (SSH) and 3389 (RDP) to trusted CIDR ranges
+      such as a VPN or bastion host, or remove the rule and use AWS Systems
+      Manager Session Manager for administrative access.
+
   - id: TFPG-EC2-001
     name: Ec2Imdsv2Required
     title: EC2 instance does not enforce IMDSv2

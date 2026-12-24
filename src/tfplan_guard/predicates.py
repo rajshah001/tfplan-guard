@@ -22,6 +22,10 @@ _PUBLIC_S3_GRANT_URIS = frozenset(
     }
 )
 _PUBLIC_CIDRS = frozenset({"0.0.0.0/0", "::/0"})
+_ADMIN_PORTS = ((22, "SSH"), (3389, "RDP"))
+_ALL_PROTOCOLS = frozenset({"-1", "all"})
+# The AWS provider accepts protocol numbers (6 = TCP, 17 = UDP) as well as names.
+_TCP_UDP_PROTOCOLS = {"tcp": "tcp", "6": "tcp", "udp": "udp", "17": "udp"}
 _VALID_S3_SSE_ALGORITHMS = frozenset({"AES256", "aws:kms", "aws:kms:dsse"})
 _PAB_FIELDS = (
     "block_public_acls",
@@ -393,6 +397,71 @@ def security_group_public_ingress(
     return None
 
 
+def _admin_port_exposure(rule_block: dict[str, Any], protocol_key: str) -> str | None:
+    """Describe how a public ingress rule exposes an admin port over TCP/UDP, or None."""
+    proto = str(rule_block.get(protocol_key) or "").lower()
+    if proto and proto not in _ALL_PROTOCOLS and proto not in _TCP_UDP_PROTOCOLS:
+        return None
+
+    from_port, to_port = rule_block.get("from_port"), rule_block.get("to_port")
+    proto_name = _TCP_UDP_PROTOCOLS.get(proto, "unspecified protocol")
+    if proto in _ALL_PROTOCOLS:
+        low, high = 0, 65535
+        scope = "all protocols/ports (-1)"
+    elif all(isinstance(p, int) and not isinstance(p, bool) for p in (from_port, to_port)):
+        low, high = max(from_port, 0), to_port if to_port >= 0 else 65535
+        ports = f"port {from_port}" if from_port == to_port else f"ports {from_port}-{to_port}"
+        scope = f"{ports} ({proto_name})"
+    else:
+        # Fail closed on an unspecified port range: nothing in the plan proves
+        # the rule excludes the admin ports (TFPG-NET-001 does the same).
+        low, high = 0, 65535
+        scope = f"an unspecified port range ({proto_name})"
+
+    covered = [(port, name) for port, name in _ADMIN_PORTS if low <= port <= high]
+    if not covered:
+        return None
+    names = ", ".join(f"{port} ({name})" for port, name in covered)
+    plural = "s" if len(covered) > 1 else ""
+    return f"{scope}, covering admin port{plural} {names}"
+
+
+def security_group_admin_port_ingress(
+    resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    protocol_key = "protocol"
+    if resource_type == "aws_security_group":
+        label = "Security group ingress"
+        candidates = [
+            (f"ingress[{idx}].", block)
+            for idx, block in enumerate(_as_block_list(values.get("ingress")))
+        ]
+    else:
+        if resource_type == "aws_security_group_rule":
+            if str(values.get("type", "")).lower() != "ingress":
+                return None
+            label = "Security group ingress rule"
+        else:
+            label = "VPC security group ingress rule"
+            protocol_key = "ip_protocol"
+        candidates = [("", values)]
+
+    for path_prefix, rule_block in candidates:
+        public_cidrs, cidr_attr = _find_public_cidrs(rule_block)
+        exposure = _admin_port_exposure(rule_block, protocol_key) if public_cidrs else None
+        if exposure is not None:
+            return PredicateViolation(
+                attribute_path=f"{path_prefix}{cidr_attr}",
+                message=f"{label} allows {', '.join(public_cidrs)} on {exposure}.",
+            )
+    return None
+
+
 def ec2_imdsv2(
     _resource_type: str,
     values: dict[str, Any],
@@ -673,6 +742,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "s3_public_policy": s3_public_policy,
     "s3_encryption": s3_encryption,
     "security_group_public_ingress": security_group_public_ingress,
+    "security_group_admin_port_ingress": security_group_admin_port_ingress,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
     "rds_encrypted": rds_encrypted,
