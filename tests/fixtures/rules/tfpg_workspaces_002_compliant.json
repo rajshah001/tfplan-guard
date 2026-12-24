@@ -1,0 +1,22 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_workspaces_workspace.encrypted_root_volume",
+      "mode": "managed",
+      "type": "aws_workspaces_workspace",
+      "name": "encrypted_root_volume",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "bundle_id": "wsb-bh8rsxt14",
+          "directory_id": "d-9267abcd21",
+          "root_volume_encryption_enabled": true,
+          "user_name": "example",
+          "user_volume_encryption_enabled": true
+        }
+      }
+    }
+  ]
+}

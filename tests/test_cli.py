@@ -53,7 +53,7 @@ def test_cli_exit_codes_compliant_and_violating() -> None:
     assert err_bad.getvalue() == ""
     sarif = json.loads(out_bad.getvalue())
     assert sarif["version"] == "2.1.0"
-    assert len(sarif["runs"][0]["results"]) == 17
+    assert len(sarif["runs"][0]["results"]) == 19
 
 
 def test_cli_fail_on_threshold_allows_lower_severity_to_pass() -> None:

@@ -208,3 +208,27 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-WORKSPACES-001
+    name: WorkspacesUserVolumeEncryption
+    title: WorkSpaces workspace user volume encryption is disabled
+    severity: high
+    resource_types:
+      - aws_workspaces_workspace
+    attribute_path: user_volume_encryption_enabled
+    predicate: workspaces_user_volume_encryption
+    remediation: >-
+      Set user_volume_encryption_enabled = true on the aws_workspaces_workspace
+      resource; changing it on an existing WorkSpace forces replacement.
+
+  - id: TFPG-WORKSPACES-002
+    name: WorkspacesRootVolumeEncryption
+    title: WorkSpaces workspace root volume encryption is disabled
+    severity: high
+    resource_types:
+      - aws_workspaces_workspace
+    attribute_path: root_volume_encryption_enabled
+    predicate: workspaces_root_volume_encryption
+    remediation: >-
+      Set root_volume_encryption_enabled = true on the aws_workspaces_workspace
+      resource; changing it on an existing WorkSpace forces replacement.
