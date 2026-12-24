@@ -667,6 +667,25 @@ def cloudtrail_log_validation(
     )
 
 
+def sagemaker_root_access(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    root_access = values.get("root_access")
+    if isinstance(root_access, str) and root_access.lower() == "enabled":
+        return PredicateViolation(
+            attribute_path="root_access",
+            message=(
+                f"SageMaker notebook instance root_access is {root_access!r} (expected 'Disabled')."
+            ),
+        )
+    return None
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +703,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "sagemaker_root_access": sagemaker_root_access,
 }

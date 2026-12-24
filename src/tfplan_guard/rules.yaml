@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-SAGEMAKER-002
+    name: SagemakerNotebookRootAccess
+    title: SageMaker notebook instance has root access enabled
+    severity: high
+    resource_types:
+      - aws_sagemaker_notebook_instance
+    attribute_path: root_access
+    predicate: sagemaker_root_access
+    remediation: >-
+      Set root_access = "Disabled" so users reach the notebook through VPC-only
+      access instead of SSH as root.
