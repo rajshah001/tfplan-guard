@@ -208,3 +208,16 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-MQ-001
+    name: MqBrokerPrivate
+    title: Amazon MQ broker is publicly accessible
+    severity: high
+    resource_types:
+      - aws_mq_broker
+    attribute_path: publicly_accessible
+    predicate: mq_broker_private
+    remediation: >-
+      Set publicly_accessible = false (or omit it; the provider default is
+      false) on the aws_mq_broker resource so the broker is reachable only from
+      within its VPC.
