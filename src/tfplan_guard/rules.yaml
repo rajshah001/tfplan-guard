@@ -108,6 +108,19 @@ rules:
       Set storage_encrypted = true (and optionally configure kms_key_id) on the
       aws_db_instance or aws_rds_cluster resource.
 
+  - id: TFPG-MSK-001
+    name: MskEncryptionInTransit
+    title: MSK cluster does not enforce encryption in transit
+    severity: high
+    resource_types:
+      - aws_msk_cluster
+    attribute_path: encryption_info.encryption_in_transit.client_broker
+    predicate: msk_encryption_in_transit
+    remediation: >-
+      Set encryption_info { encryption_in_transit { client_broker = 'TLS',
+      in_cluster = true } } on the aws_msk_cluster resource (or omit the block
+      to keep the secure defaults).
+
   - id: TFPG-CACHE-001
     name: ElastiCacheAtRestEncryption
     title: ElastiCache replication group is not encrypted at rest

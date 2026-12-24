@@ -456,6 +456,43 @@ def rds_encrypted(
     )
 
 
+def msk_encryption_in_transit(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    # client_broker and in_cluster fall back to the provider's secure defaults
+    # (TLS and true) when they are null or omitted at plan time.
+    blocks = _as_block_list(values.get("encryption_info"))
+    if not blocks:
+        return None
+    transit_blocks = _as_block_list(blocks[0].get("encryption_in_transit"))
+    if not transit_blocks:
+        return None
+    transit = transit_blocks[0]
+    client_broker = str(transit.get("client_broker") or "TLS").upper()
+    if client_broker != "TLS":
+        return PredicateViolation(
+            attribute_path="encryption_info.encryption_in_transit.client_broker",
+            message=(
+                "MSK cluster encryption_info.encryption_in_transit.client_broker is "
+                f"{transit.get('client_broker')!r} (expected 'TLS')."
+            ),
+        )
+    if transit.get("in_cluster") is False:
+        return PredicateViolation(
+            attribute_path="encryption_info.encryption_in_transit.in_cluster",
+            message=(
+                "MSK cluster encryption_info.encryption_in_transit.in_cluster is "
+                "False (expected true)."
+            ),
+        )
+    return None
+
+
 def elasticache_encrypted(
     _resource_type: str,
     values: dict[str, Any],
@@ -676,6 +713,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
     "rds_encrypted": rds_encrypted,
+    "msk_encryption_in_transit": msk_encryption_in_transit,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
     "efs_encrypted": efs_encrypted,
