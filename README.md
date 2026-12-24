@@ -72,6 +72,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EC2-001` | `high` | `aws_instance` | `metadata_options.http_tokens` | EC2 instance must enforce IMDSv2 (`http_tokens = "required"`) or disable IMDS |
 | `TFPG-EBS-001` | `high` | `aws_ebs_volume` | `encrypted` | EBS volume must enable encryption at rest (`encrypted = true`) |
 | `TFPG-RDS-001` | `high` | `aws_db_instance`, `aws_rds_cluster` | `storage_encrypted` | RDS instance or Aurora cluster must enable storage encryption (`storage_encrypted = true`) |
+| `TFPG-NEPTUNE-001` | `high` | `aws_neptune_cluster` | `storage_encrypted` | Neptune DB cluster must enable storage encryption (`storage_encrypted = true`; AWS defaults to `false`) |
 | `TFPG-CACHE-001` | `high` | `aws_elasticache_replication_group` | `at_rest_encryption_enabled` | ElastiCache replication group must enable encryption at rest |
 | `TFPG-DDB-001` | `medium` | `aws_dynamodb_table` | `server_side_encryption.enabled` | DynamoDB table must enable `server_side_encryption` |
 | `TFPG-EFS-001` | `high` | `aws_efs_file_system`, `aws_efs_mount_target` | `encrypted` / `file_system_id` | EFS file system (and any mount target referencing it) must enable encryption at rest |
@@ -140,7 +141,7 @@ FAIL: 1 violation(s) across 1 resource(s) [high=1] (evaluated=1, ignored=0, fail
 Observed output from `python -m tfplan_guard tests/fixtures/compliant.json`:
 
 ```text
-PASS: No policy violations found (18 resource(s) evaluated).
+PASS: No policy violations found (19 resource(s) evaluated).
 ```
 
 ### SARIF 2.1.0
@@ -226,7 +227,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
             "actions": ["create"],
             "change_status": "created"
           },
-          "ruleIndex": 11
+          "ruleIndex": 12
         }
       ]
     }

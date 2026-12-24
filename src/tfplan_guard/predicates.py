@@ -456,6 +456,25 @@ def rds_encrypted(
     )
 
 
+def neptune_encrypted(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if values.get("storage_encrypted") is True:
+        return None
+    return PredicateViolation(
+        attribute_path="storage_encrypted",
+        message=(
+            f"Neptune cluster storage_encrypted is {values.get('storage_encrypted')!r} "
+            "(expected true)."
+        ),
+    )
+
+
 def elasticache_encrypted(
     _resource_type: str,
     values: dict[str, Any],
@@ -676,6 +695,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
     "rds_encrypted": rds_encrypted,
+    "neptune_encrypted": neptune_encrypted,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
     "efs_encrypted": efs_encrypted,

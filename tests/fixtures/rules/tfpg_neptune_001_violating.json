@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_neptune_cluster.unencrypted",
+      "mode": "managed",
+      "type": "aws_neptune_cluster",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-graph",
+          "engine": "neptune",
+          "storage_encrypted": false
+        }
+      }
+    }
+  ]
+}
