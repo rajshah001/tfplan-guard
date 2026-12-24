@@ -324,6 +324,63 @@ def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:
     assert [f.resource_address for f in report.findings] == ["aws_instance.missing_opts"]
 
 
+def test_docdb_audit_logs_requires_audit_in_cloudwatch_exports() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_docdb_cluster.audit_only",
+                "aws_docdb_cluster",
+                {
+                    "cluster_identifier": "example-audit",
+                    "enabled_cloudwatch_logs_exports": ["audit"],
+                },
+            ),
+            _create_change(
+                "aws_docdb_cluster.full_logs",
+                "aws_docdb_cluster",
+                {
+                    "cluster_identifier": "example-full",
+                    "enabled_cloudwatch_logs_exports": ["profiler", "audit"],
+                },
+            ),
+            # show -json encodes an omitted (non-computed) attribute as an explicit null
+            _create_change(
+                "aws_docdb_cluster.omitted",
+                "aws_docdb_cluster",
+                {
+                    "cluster_identifier": "example-omitted",
+                    "enabled_cloudwatch_logs_exports": None,
+                },
+            ),
+            _create_change(
+                "aws_docdb_cluster.empty_exports",
+                "aws_docdb_cluster",
+                {
+                    "cluster_identifier": "example-empty",
+                    "enabled_cloudwatch_logs_exports": [],
+                },
+            ),
+            _create_change(
+                "aws_docdb_cluster.profiler_only",
+                "aws_docdb_cluster",
+                {
+                    "cluster_identifier": "example-profiler",
+                    "enabled_cloudwatch_logs_exports": ["profiler"],
+                },
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    attribute = "enabled_cloudwatch_logs_exports"
+    assert [
+        (f.rule_id, f.severity, f.resource_address, f.attribute_path) for f in report.findings
+    ] == [
+        ("TFPG-DOCDB-002", "medium", "aws_docdb_cluster.empty_exports", attribute),
+        ("TFPG-DOCDB-002", "medium", "aws_docdb_cluster.omitted", attribute),
+        ("TFPG-DOCDB-002", "medium", "aws_docdb_cluster.profiler_only", attribute),
+    ]
+
+
 def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
     # Mount target referencing unknown FS ID not present in plan -> fails
     unknown_mt = _make_plan(

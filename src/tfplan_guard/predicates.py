@@ -437,6 +437,26 @@ def ebs_encrypted(
     )
 
 
+def docdb_audit_logs(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    exports = values.get("enabled_cloudwatch_logs_exports")
+    if "audit" in {item.lower() for item in _as_str_list(exports)}:
+        return None
+    return PredicateViolation(
+        attribute_path="enabled_cloudwatch_logs_exports",
+        message=(
+            "DocumentDB cluster enabled_cloudwatch_logs_exports is "
+            f"{exports!r} (must include 'audit')."
+        ),
+    )
+
+
 def rds_encrypted(
     resource_type: str,
     values: dict[str, Any],
@@ -675,6 +695,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "security_group_public_ingress": security_group_public_ingress,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
+    "docdb_audit_logs": docdb_audit_logs,
     "rds_encrypted": rds_encrypted,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
