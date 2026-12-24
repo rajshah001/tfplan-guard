@@ -667,6 +667,28 @@ def cloudtrail_log_validation(
     )
 
 
+def ecs_service_public_ip(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    # Plan JSON carries a boolean; "ENABLED" is the ECS API form of the same value.
+    for cfg in _as_block_list(values.get("network_configuration")):
+        assign_public_ip = cfg.get("assign_public_ip")
+        if assign_public_ip is True or assign_public_ip == "ENABLED":
+            return PredicateViolation(
+                attribute_path="network_configuration.assign_public_ip",
+                message=(
+                    "ECS service tasks get a public IP address, bypassing NAT, firewall, "
+                    "and VPC endpoint egress controls."
+                ),
+            )
+    return None
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +706,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "ecs_service_public_ip": ecs_service_public_ip,
 }

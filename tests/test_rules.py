@@ -409,3 +409,51 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_ecs_008_is_scoped_to_services_not_task_definitions() -> None:
+    rule = next(r for r in load_bundled_rules() if r.id == "TFPG-ECS-008")
+    assert rule.severity == "high"
+    assert rule.resource_types == ("aws_ecs_service",)
+    assert rule.attribute_path == "network_configuration.assign_public_ip"
+
+    report = _evaluate(
+        _make_plan(
+            [
+                _create_change(
+                    "aws_ecs_task_definition.app",
+                    "aws_ecs_task_definition",
+                    {"family": "example-app", "network_mode": "awsvpc"},
+                )
+            ]
+        )
+    )
+    assert report.resources_evaluated == 1
+    assert report.findings == []
+    assert report.passed
+
+
+def test_ecs_service_public_ip_variants() -> None:
+    def _service(address: str, network_configuration: list[dict[str, Any]]) -> dict[str, Any]:
+        return _create_change(
+            address, "aws_ecs_service", {"network_configuration": network_configuration}
+        )
+
+    plan_dict = _make_plan(
+        [
+            _service("aws_ecs_service.enabled_bool", [{"assign_public_ip": True}]),
+            _service("aws_ecs_service.enabled_api_string", [{"assign_public_ip": "ENABLED"}]),
+            _service("aws_ecs_service.disabled_bool", [{"assign_public_ip": False}]),
+            _service("aws_ecs_service.disabled_api_string", [{"assign_public_ip": "DISABLED"}]),
+            _service("aws_ecs_service.unset", [{"subnets": ["subnet-1"]}]),
+            _create_change("aws_ecs_service.no_network_configuration", "aws_ecs_service", {}),
+        ]
+    )
+    plan = parse_plan_dict(plan_dict)
+    report = evaluate_plan(plan, load_bundled_rules(), fail_on="high")
+    assert [(f.rule_id, f.resource_address) for f in report.findings] == [
+        ("TFPG-ECS-008", "aws_ecs_service.enabled_api_string"),
+        ("TFPG-ECS-008", "aws_ecs_service.enabled_bool"),
+    ]
+    assert {f.attribute_path for f in report.findings} == {"network_configuration.assign_public_ip"}
+    assert not report.passed
