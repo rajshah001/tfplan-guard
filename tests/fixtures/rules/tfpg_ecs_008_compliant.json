@@ -1,0 +1,25 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ecs_service.private_tasks",
+      "mode": "managed",
+      "type": "aws_ecs_service",
+      "name": "private_tasks",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-private-tasks",
+          "launch_type": "FARGATE",
+          "network_configuration": [
+            {
+              "assign_public_ip": false,
+              "subnets": ["subnet-0123456789abcdef0"]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

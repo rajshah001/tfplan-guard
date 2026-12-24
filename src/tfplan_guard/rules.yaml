@@ -208,3 +208,16 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-ECS-008
+    name: EcsServicePublicIp
+    title: ECS service assigns a public IP address to its tasks
+    severity: high
+    resource_types:
+      - aws_ecs_service
+    attribute_path: network_configuration.assign_public_ip
+    predicate: ecs_service_public_ip
+    remediation: >-
+      Set assign_public_ip = false (or omit it) in the network_configuration block
+      of the aws_ecs_service resource so tasks stay private and egress remains
+      controlled by NAT gateways, firewalls, and VPC endpoints.
