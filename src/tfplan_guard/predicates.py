@@ -667,6 +667,41 @@ def cloudtrail_log_validation(
     )
 
 
+# Only an explicit false is a definite finding. An absent or null value cannot be verified
+# until apply. A flag omitted from HCL is still caught, because the provider defaults it
+# to false.
+def workspaces_user_volume_encryption(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if values.get("user_volume_encryption_enabled") is False:
+        return PredicateViolation(
+            attribute_path="user_volume_encryption_enabled",
+            message="WorkSpaces workspace user_volume_encryption_enabled is False (expected true).",
+        )
+    return None
+
+
+def workspaces_root_volume_encryption(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    if values.get("root_volume_encryption_enabled") is False:
+        return PredicateViolation(
+            attribute_path="root_volume_encryption_enabled",
+            message="WorkSpaces workspace root_volume_encryption_enabled is False (expected true).",
+        )
+    return None
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +719,6 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "workspaces_user_volume_encryption": workspaces_user_volume_encryption,
+    "workspaces_root_volume_encryption": workspaces_root_volume_encryption,
 }

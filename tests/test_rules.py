@@ -409,3 +409,71 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+@pytest.mark.parametrize(
+    "rule_id,attribute_path,title,remediation",
+    [
+        (
+            "TFPG-WORKSPACES-001",
+            "user_volume_encryption_enabled",
+            "WorkSpaces workspace user volume encryption is disabled",
+            "Set user_volume_encryption_enabled = true on the aws_workspaces_workspace "
+            "resource; changing it on an existing WorkSpace forces replacement.",
+        ),
+        (
+            "TFPG-WORKSPACES-002",
+            "root_volume_encryption_enabled",
+            "WorkSpaces workspace root volume encryption is disabled",
+            "Set root_volume_encryption_enabled = true on the aws_workspaces_workspace "
+            "resource; changing it on an existing WorkSpace forces replacement.",
+        ),
+    ],
+)
+def test_workspaces_volume_encryption_fails_only_on_explicit_false(
+    rule_id: str, attribute_path: str, title: str, remediation: str
+) -> None:
+    def workspace(name: str, **after: Any) -> dict[str, Any]:
+        address = f"aws_workspaces_workspace.{name}"
+        return _create_change(address, "aws_workspaces_workspace", after)
+
+    # Plan JSON omits values that are unknown at plan time and flags them in after_unknown.
+    # Only the explicit false fails; unknown, null, and true stay clean.
+    unknown = workspace("unknown")
+    unknown["change"]["after_unknown"] = {attribute_path: True}
+    report = _evaluate(
+        _make_plan(
+            [
+                workspace("disabled", **{attribute_path: False}),
+                workspace("enabled", **{attribute_path: True}),
+                workspace("null", **{attribute_path: None}),
+                unknown,
+            ]
+        )
+    )
+    assert [(f.rule_id, f.resource_address, f.attribute_path) for f in report.findings] == [
+        (rule_id, "aws_workspaces_workspace.disabled", attribute_path)
+    ]
+    assert not report.passed
+    emitted = report.findings[0]
+    assert (emitted.severity, emitted.title, emitted.remediation) == ("high", title, remediation)
+
+
+def test_workspaces_workspace_with_both_volumes_unencrypted_fires_each_rule_once() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_workspaces_workspace.unencrypted",
+                "aws_workspaces_workspace",
+                {
+                    "root_volume_encryption_enabled": False,
+                    "user_volume_encryption_enabled": False,
+                },
+            )
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.attribute_path) for f in report.findings] == [
+        ("TFPG-WORKSPACES-001", "user_volume_encryption_enabled"),
+        ("TFPG-WORKSPACES-002", "root_volume_encryption_enabled"),
+    ]
