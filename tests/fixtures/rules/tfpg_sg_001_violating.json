@@ -1,0 +1,107 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.17.3",
+  "resource_changes": [
+    {
+      "address": "aws_security_group.open_ssh",
+      "mode": "managed",
+      "type": "aws_security_group",
+      "name": "open_ssh",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": "Allow SSH from anywhere",
+          "ingress": [
+            {
+              "cidr_blocks": ["0.0.0.0/0"],
+              "description": "SSH from anywhere",
+              "from_port": 22,
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "protocol": "tcp",
+              "security_groups": [],
+              "self": false,
+              "to_port": 22
+            }
+          ],
+          "name": "open-ssh",
+          "region": "us-east-1",
+          "revoke_rules_on_delete": false,
+          "tags": {"Name": "open-ssh"},
+          "tags_all": {"Name": "open-ssh"},
+          "timeouts": null,
+          "vpc_id": "vpc-0123456789abcdef0"
+        },
+        "after_unknown": {
+          "arn": true,
+          "egress": true,
+          "id": true,
+          "ingress": [
+            {
+              "cidr_blocks": [false],
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "security_groups": []
+            }
+          ],
+          "name_prefix": true,
+          "owner_id": true,
+          "tags": {},
+          "tags_all": {}
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "egress": [],
+          "ingress": [
+            {
+              "cidr_blocks": [false],
+              "ipv6_cidr_blocks": [],
+              "prefix_list_ids": [],
+              "security_groups": []
+            }
+          ],
+          "tags": {},
+          "tags_all": {}
+        },
+        "after_identity": {"account_id": null, "id": null, "region": null}
+      }
+    },
+    {
+      "address": "aws_security_group_rule.open_rdp",
+      "mode": "managed",
+      "type": "aws_security_group_rule",
+      "name": "open_rdp",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cidr_blocks": ["0.0.0.0/0"],
+          "description": "RDP from anywhere",
+          "from_port": 3389,
+          "ipv6_cidr_blocks": null,
+          "prefix_list_ids": null,
+          "protocol": "tcp",
+          "region": "us-east-1",
+          "self": false,
+          "timeouts": null,
+          "to_port": 3389,
+          "type": "ingress"
+        },
+        "after_unknown": {
+          "cidr_blocks": [false],
+          "id": true,
+          "security_group_id": true,
+          "security_group_rule_id": true,
+          "source_security_group_id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "cidr_blocks": [false]
+        }
+      }
+    }
+  ]
+}
