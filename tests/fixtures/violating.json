@@ -235,6 +235,23 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_sagemaker_notebook_instance.data_science",
+      "mode": "managed",
+      "type": "aws_sagemaker_notebook_instance",
+      "name": "data_science",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-data-science",
+          "role_arn": "arn:aws:iam::111122223333:role/example-sagemaker-role",
+          "instance_type": "ml.t3.medium",
+          "root_access": "Enabled"
+        },
+        "after_unknown": {"arn": true}
+      }
     }
   ]
 }

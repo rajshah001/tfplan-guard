@@ -409,3 +409,62 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_sagemaker_root_access_remediated_from_enabled_to_disabled_passes() -> None:
+    fixture_path = RULE_FIXTURES_DIR / "tfpg_sagemaker_002_remediated.json"
+    plan = load_plan_text(fixture_path.read_text(encoding="utf-8"), source=str(fixture_path))
+    report = evaluate_plan(plan, load_bundled_rules())
+
+    assert report.findings == []
+    assert report.resources_evaluated == 1
+    assert report.passed
+
+
+@pytest.mark.parametrize(
+    "before,after,expected_status",
+    [
+        ({"root_access": "Enabled"}, {"root_access": "Enabled"}, "persisting"),
+        ({"root_access": "Disabled"}, {"root_access": "Enabled"}, "regression"),
+        ({}, {"root_access": "Enabled"}, "regression"),
+    ],
+)
+def test_sagemaker_root_access_update_fires_when_after_is_enabled(
+    before: dict[str, Any], after: dict[str, Any], expected_status: str
+) -> None:
+    plan_dict = _make_plan(
+        [
+            {
+                "address": "aws_sagemaker_notebook_instance.ds_lab",
+                "mode": "managed",
+                "type": "aws_sagemaker_notebook_instance",
+                "name": "ds_lab",
+                "change": {"actions": ["update"], "before": before, "after": after},
+            }
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert len(report.findings) == 1
+    finding = report.findings[0]
+    assert finding.rule_id == "TFPG-SAGEMAKER-002"
+    assert finding.severity == "high"
+    assert finding.attribute_path == "root_access"
+    assert finding.change_status == expected_status
+
+
+def test_sagemaker_root_access_disabled_or_absent_passes() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_sagemaker_notebook_instance.no_root",
+                "aws_sagemaker_notebook_instance",
+                {"name": "example-no-root", "root_access": "Disabled"},
+            ),
+            _create_change(
+                "aws_sagemaker_notebook_instance.default_root",
+                "aws_sagemaker_notebook_instance",
+                {"name": "example-default-root"},
+            ),
+        ]
+    )
+    assert _evaluate(plan_dict).findings == []

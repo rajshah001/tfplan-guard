@@ -1,0 +1,21 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_sagemaker_notebook_instance.no_root",
+      "mode": "managed",
+      "type": "aws_sagemaker_notebook_instance",
+      "name": "no_root",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-no-root",
+          "role_arn": "arn:aws:iam::111122223333:role/example-sagemaker-role",
+          "instance_type": "ml.t3.medium",
+          "root_access": "Disabled"
+        }
+      }
+    }
+  ]
+}
