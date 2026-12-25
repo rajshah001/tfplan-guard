@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ecs_task_definition.unhardened",
+      "mode": "managed",
+      "type": "aws_ecs_task_definition",
+      "name": "unhardened",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "family": "example-unhardened",
+          "requires_compatibilities": ["EC2"],
+          "container_definitions": "[{\"essential\":true,\"image\":\"nginx:1.27\",\"memory\":256,\"name\":\"app\"},{\"dockerSecurityOptions\":[\"no-new-privileges:false\"],\"essential\":false,\"image\":\"envoyproxy/envoy:v1.31-latest\",\"memory\":128,\"name\":\"sidecar\"}]"
+        }
+      }
+    }
+  ]
+}

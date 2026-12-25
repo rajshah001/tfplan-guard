@@ -1,0 +1,23 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ecs_task_definition.fargate",
+      "mode": "managed",
+      "type": "aws_ecs_task_definition",
+      "name": "fargate",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "container_definitions": "[{\"essential\":true,\"image\":\"nginx:1.27\",\"name\":\"app\",\"portMappings\":[{\"containerPort\":8080}]}]",
+          "cpu": "256",
+          "family": "example-fargate",
+          "memory": "512",
+          "network_mode": "awsvpc",
+          "requires_compatibilities": ["FARGATE"]
+        }
+      }
+    }
+  ]
+}
