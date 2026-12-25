@@ -53,7 +53,7 @@ def test_cli_exit_codes_compliant_and_violating() -> None:
     assert err_bad.getvalue() == ""
     sarif = json.loads(out_bad.getvalue())
     assert sarif["version"] == "2.1.0"
-    assert len(sarif["runs"][0]["results"]) == 17
+    assert len(sarif["runs"][0]["results"]) == 18
 
 
 def test_cli_fail_on_threshold_allows_lower_severity_to_pass() -> None:
@@ -68,6 +68,37 @@ def test_cli_fail_on_threshold_allows_lower_severity_to_pass() -> None:
     assert rc == 0
     assert "TFPG-CT-001" in out.getvalue()
     assert "PASS:" in out.getvalue()
+
+
+def test_cli_fail_on_high_blocks_ecs_no_new_privileges_but_spares_fargate() -> None:
+    # ECS rule is high by default -> must fail the workflow's default --fail-on high gate
+    out_bad = io.StringIO()
+    rc_bad = main(
+        [
+            str(FIXTURES_DIR / "rules" / "tfpg_ecs_009_violating.json"),
+            "--fail-on",
+            "high",
+        ],
+        stdout=out_bad,
+        stderr=io.StringIO(),
+    )
+    assert rc_bad == 1
+    assert "TFPG-ECS-009" in out_bad.getvalue()
+    assert "FAIL:" in out_bad.getvalue()
+
+    # Same unhardened containers on Fargate are exempt because Fargate enforces the option.
+    out_exempt = io.StringIO()
+    rc_exempt = main(
+        [
+            str(FIXTURES_DIR / "rules" / "tfpg_ecs_009_fargate_exempt.json"),
+            "--fail-on",
+            "high",
+        ],
+        stdout=out_exempt,
+        stderr=io.StringIO(),
+    )
+    assert rc_exempt == 0
+    assert "PASS:" in out_exempt.getvalue()
 
 
 def test_cli_reads_from_stdin_explicit_dash_and_piped_default() -> None:

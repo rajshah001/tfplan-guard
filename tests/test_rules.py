@@ -370,6 +370,132 @@ def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
     assert _evaluate(ref_ok).findings == []
 
 
+def test_ecs_no_new_privileges_fargate_exempt_fixture_is_clean() -> None:
+    fixture_path = RULE_FIXTURES_DIR / "tfpg_ecs_009_fargate_exempt.json"
+    plan = load_plan_text(fixture_path.read_text(encoding="utf-8"), source=str(fixture_path))
+    report = evaluate_plan(plan, load_bundled_rules())
+    assert "TFPG-ECS-009" in {rule.id for rule in report.rules_catalog}
+    assert report.resources_evaluated == 1
+    assert report.findings == []
+    assert report.passed
+
+
+def test_ecs_no_new_privileges_input_shapes_and_fargate_exemption() -> None:
+    containers = [
+        {"essential": True, "image": "nginx:1.27", "memory": 256, "name": "app"},
+        {"essential": False, "image": "envoyproxy/envoy:v1.31-latest", "name": "sidecar"},
+    ]
+    secured = [{**c, "dockerSecurityOptions": ["no-new-privileges:true"]} for c in containers]
+    opted_out = [{**containers[0], "dockerSecurityOptions": ["no-new-privileges:false"]}]
+
+    def _task(name: str, **after: Any) -> dict[str, Any]:
+        return _create_change(f"aws_ecs_task_definition.{name}", "aws_ecs_task_definition", after)
+
+    # Unhardened containers in each accepted container_definitions shape.
+    unhardened_shapes = [
+        _task("json_string", container_definitions=json.dumps(containers)),
+        _task("list_of_maps", container_definitions=containers),
+        _task("single_map", container_definitions=containers[0]),
+        _task("explicit_false", container_definitions=json.dumps(opted_out)),
+    ]
+    # Nothing to verify fails closed: truncated JSON, a JSON null, a non-map entry, and a
+    # value that is still unknown at plan time.
+    unverifiable = [
+        _task("malformed_json", container_definitions=json.dumps(containers)[:-1]),
+        _task("json_null", container_definitions="null"),
+        _task("non_map_entries", container_definitions=["app"]),
+        _task("unknown_at_plan", container_definitions=None),
+    ]
+    # Every container hardened, no containers, or Fargate required (Fargate enforces it).
+    exempt = [
+        _task("secured", container_definitions=json.dumps(secured)),
+        _task("no_containers", container_definitions="[]"),
+        _task(
+            "fargate",
+            requires_compatibilities=["FARGATE"],
+            container_definitions=json.dumps(containers),
+        ),
+        _task(
+            "mixed",
+            requires_compatibilities=["EC2", "FARGATE"],
+            container_definitions=json.dumps(containers),
+        ),
+    ]
+    report = _evaluate(_make_plan(unhardened_shapes + unverifiable + exempt))
+    assert report.resources_evaluated == 12
+    unverified = "container_definitions"
+    unhardened = f"{unverified}[0].dockerSecurityOptions"
+    assert [(f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("aws_ecs_task_definition.explicit_false", unhardened),
+        ("aws_ecs_task_definition.json_null", unverified),
+        ("aws_ecs_task_definition.json_string", unhardened),
+        ("aws_ecs_task_definition.list_of_maps", unhardened),
+        ("aws_ecs_task_definition.malformed_json", unverified),
+        ("aws_ecs_task_definition.non_map_entries", unverified),
+        ("aws_ecs_task_definition.single_map", unhardened),
+        ("aws_ecs_task_definition.unknown_at_plan", unverified),
+    ]
+    assert {f.rule_id for f in report.findings} == {"TFPG-ECS-009"}
+    assert not report.passed
+
+
+def test_ecs_no_new_privileges_names_every_unhardened_container() -> None:
+    containers = [
+        {"name": "app", "dockerSecurityOptions": ["no-new-privileges:true"]},
+        {"name": "sidecar"},
+        {},
+    ]
+    report = _evaluate(
+        _make_plan(
+            [
+                _create_change(
+                    "aws_ecs_task_definition.partial",
+                    "aws_ecs_task_definition",
+                    {"container_definitions": json.dumps(containers)},
+                )
+            ]
+        )
+    )
+    assert len(report.findings) == 1
+    finding = report.findings[0]
+    assert finding.attribute_path == "container_definitions[1].dockerSecurityOptions"
+    assert finding.message == (
+        "ECS task definition container(s) missing 'no-new-privileges:true' in "
+        "dockerSecurityOptions: 'sidecar' at index 1, container at index 2."
+    )
+
+
+def test_ecs_no_new_privileges_replace_regression_persisting_and_remediation() -> None:
+    unhardened = json.dumps([{"name": "app"}])
+    hardened = json.dumps([{"dockerSecurityOptions": ["no-new-privileges:true"], "name": "app"}])
+
+    def _replace(name: str, before: str, after: str) -> dict[str, Any]:
+        change = _create_change(
+            f"aws_ecs_task_definition.{name}",
+            "aws_ecs_task_definition",
+            {"container_definitions": after},
+        )
+        change["change"].update(
+            {"actions": ["delete", "create"], "before": {"container_definitions": before}}
+        )
+        return change
+
+    report = _evaluate(
+        _make_plan(
+            [
+                _replace("regressed", hardened, unhardened),
+                _replace("persisting", unhardened, unhardened),
+                _replace("remediated", unhardened, hardened),
+            ]
+        )
+    )
+    assert report.resources_evaluated == 3
+    assert [(f.resource_address, f.change_status) for f in report.findings] == [
+        ("aws_ecs_task_definition.persisting", "persisting"),
+        ("aws_ecs_task_definition.regressed", "regression"),
+    ]
+
+
 def test_iam_policy_variants_inline_role_policy_and_deny_statement() -> None:
     wildcard_role_policy = json.dumps(
         {

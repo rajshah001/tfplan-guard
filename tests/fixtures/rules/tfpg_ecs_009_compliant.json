@@ -1,0 +1,20 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_ecs_task_definition.hardened",
+      "mode": "managed",
+      "type": "aws_ecs_task_definition",
+      "name": "hardened",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "family": "example-hardened",
+          "requires_compatibilities": ["EC2"],
+          "container_definitions": "[{\"dockerSecurityOptions\":[\"no-new-privileges:true\"],\"essential\":true,\"image\":\"nginx:1.27\",\"memory\":256,\"name\":\"app\"},{\"dockerSecurityOptions\":[\"no-new-privileges:true\"],\"essential\":false,\"image\":\"aws-for-fluent-bit:2.32\",\"memory\":64,\"name\":\"log_router\"}]"
+        }
+      }
+    }
+  ]
+}

@@ -22,6 +22,7 @@ _PUBLIC_S3_GRANT_URIS = frozenset(
     }
 )
 _PUBLIC_CIDRS = frozenset({"0.0.0.0/0", "::/0"})
+_NO_NEW_PRIVILEGES_OPTION = "no-new-privileges:true"
 _VALID_S3_SSE_ALGORITHMS = frozenset({"AES256", "aws:kms", "aws:kms:dsse"})
 _PAB_FIELDS = (
     "block_public_acls",
@@ -537,6 +538,63 @@ def efs_encrypted(
     )
 
 
+def _parse_container_definitions(raw: Any) -> list[dict[str, Any]] | None:
+    """Decode container_definitions (JSON string or native list); None when unverifiable."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            return None
+    if isinstance(raw, dict):
+        return [raw]
+    if isinstance(raw, list) and all(isinstance(container, dict) for container in raw):
+        return raw
+    return None
+
+
+def ecs_no_new_privileges(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    # Fargate enforces no-new-privileges and rejects dockerSecurityOptions, so it is exempt.
+    compatibilities = {
+        value.lower() for value in _as_str_list(values.get("requires_compatibilities"))
+    }
+    if "fargate" in compatibilities:
+        return None
+
+    containers = _parse_container_definitions(values.get("container_definitions"))
+    if containers is None:
+        return PredicateViolation(
+            attribute_path="container_definitions",
+            message=(
+                "ECS task definition container_definitions is missing or not valid JSON, "
+                "so no-new-privileges cannot be verified."
+            ),
+        )
+
+    offenders: list[tuple[int, str]] = []
+    for idx, container in enumerate(containers):
+        if _NO_NEW_PRIVILEGES_OPTION in _as_str_list(container.get("dockerSecurityOptions")):
+            continue
+        name = container.get("name")
+        label = f"{name!r} at index {idx}" if isinstance(name, str) else f"container at index {idx}"
+        offenders.append((idx, label))
+    if not offenders:
+        return None
+    return PredicateViolation(
+        attribute_path=f"container_definitions[{offenders[0][0]}].dockerSecurityOptions",
+        message=(
+            f"ECS task definition container(s) missing {_NO_NEW_PRIVILEGES_OPTION!r} "
+            f"in dockerSecurityOptions: {', '.join(label for _, label in offenders)}."
+        ),
+    )
+
+
 def iam_wildcard_policy(
     _resource_type: str,
     values: dict[str, Any],
@@ -679,6 +737,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
     "efs_encrypted": efs_encrypted,
+    "ecs_no_new_privileges": ecs_no_new_privileges,
     "iam_wildcard_policy": iam_wildcard_policy,
     "iam_wildcard_trust_principal": iam_wildcard_trust_principal,
     "eks_public_endpoint": eks_public_endpoint,

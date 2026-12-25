@@ -145,6 +145,19 @@ rules:
       Set encrypted = true on the aws_efs_file_system referenced by the
       aws_efs_mount_target.
 
+  - id: TFPG-ECS-009
+    name: EcsNoNewPrivileges
+    title: ECS task definition container does not set no-new-privileges
+    severity: high
+    resource_types:
+      - aws_ecs_task_definition
+    attribute_path: container_definitions.dockerSecurityOptions
+    predicate: ecs_no_new_privileges
+    remediation: >-
+      Add "no-new-privileges:true" to dockerSecurityOptions on every container in
+      container_definitions on the aws_ecs_task_definition resource. Tasks that
+      require FARGATE are exempt because Fargate enforces it.
+
   - id: TFPG-IAM-001
     name: IamWildcardPolicy
     title: IAM policy grants wildcard Action '*' on Resource '*'
