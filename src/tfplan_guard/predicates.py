@@ -667,6 +667,33 @@ def cloudtrail_log_validation(
     )
 
 
+def kinesis_encrypted(
+    _resource_type: str,
+    values: dict[str, Any],
+    resource_address: str,
+    plan: PlanContext,
+    phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    encryption_type = values.get("encryption_type")
+    if encryption_type != "KMS":
+        return PredicateViolation(
+            attribute_path="encryption_type",
+            message=f"Kinesis stream encryption_type is {encryption_type!r} (expected 'KMS').",
+        )
+    kms_key_id = values.get("kms_key_id")
+    if isinstance(kms_key_id, str) and kms_key_id.strip():
+        return None
+    # A kms_key_id referencing a KMS key created in the same plan is unset in the after
+    # snapshot and only marked as known-after-apply in after_unknown.
+    if phase == "after" and plan.after_unknown(resource_address).get("kms_key_id") is True:
+        return None
+    return PredicateViolation(
+        attribute_path="kms_key_id",
+        message="Kinesis stream sets encryption_type = 'KMS' without a kms_key_id.",
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +711,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "kinesis_encrypted": kinesis_encrypted,
 }

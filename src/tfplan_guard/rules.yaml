@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-KINESIS-001
+    name: KinesisStreamEncryption
+    title: Kinesis stream is not encrypted at rest with a KMS key
+    severity: high
+    resource_types:
+      - aws_kinesis_stream
+    attribute_path: encryption_type
+    predicate: kinesis_encrypted
+    remediation: >-
+      Set encryption_type = "KMS" and kms_key_id to a customer-managed KMS key on
+      the aws_kinesis_stream resource.

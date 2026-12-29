@@ -235,6 +235,22 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_kinesis_stream.unencrypted",
+      "mode": "managed",
+      "type": "aws_kinesis_stream",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-unencrypted",
+          "shard_count": 1,
+          "encryption_type": "NONE"
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
     }
   ]
 }

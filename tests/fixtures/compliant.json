@@ -318,6 +318,23 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_kinesis_stream.secure_events",
+      "mode": "managed",
+      "type": "aws_kinesis_stream",
+      "name": "secure_events",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-secure-events",
+          "shard_count": 1,
+          "encryption_type": "KMS",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/example-stream"
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
     }
   ]
 }

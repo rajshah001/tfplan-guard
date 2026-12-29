@@ -1,0 +1,70 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_kinesis_stream.default_encryption",
+      "mode": "managed",
+      "type": "aws_kinesis_stream",
+      "name": "default_encryption",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-default-encryption",
+          "shard_count": 1
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
+    },
+    {
+      "address": "aws_kinesis_stream.unencrypted",
+      "mode": "managed",
+      "type": "aws_kinesis_stream",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-unencrypted",
+          "shard_count": 1,
+          "encryption_type": "NONE"
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
+    },
+    {
+      "address": "aws_kinesis_stream.kms_without_key",
+      "mode": "managed",
+      "type": "aws_kinesis_stream",
+      "name": "kms_without_key",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-kms-without-key",
+          "shard_count": 1,
+          "encryption_type": "KMS",
+          "kms_key_id": null
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
+    },
+    {
+      "address": "aws_kinesis_stream.kms_empty_key",
+      "mode": "managed",
+      "type": "aws_kinesis_stream",
+      "name": "kms_empty_key",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-kms-empty-key",
+          "shard_count": 1,
+          "encryption_type": "KMS",
+          "kms_key_id": ""
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
+    }
+  ]
+}

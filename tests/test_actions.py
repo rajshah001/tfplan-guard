@@ -251,3 +251,72 @@ def test_cross_resource_update_removing_s3_pab_fires_as_regression() -> None:
     assert report.findings[0].rule_id == "TFPG-S3-001"
     assert report.findings[0].resource_address == "aws_s3_bucket.app"
     assert report.findings[0].change_status == "regression"
+
+
+def test_kinesis_update_semantics_and_after_unknown_scope() -> None:
+    key_arn = "arn:aws:kms:us-east-1:111122223333:key/example-stream"
+
+    def update(
+        name: str,
+        before: dict[str, Any],
+        after: dict[str, Any],
+        after_unknown: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "address": f"aws_kinesis_stream.{name}",
+            "mode": "managed",
+            "type": "aws_kinesis_stream",
+            "name": name,
+            "change": {
+                "actions": ["update"],
+                "before": before,
+                "after": after,
+                "after_unknown": after_unknown or {},
+            },
+        }
+
+    report = _eval(
+        [
+            # Enabling KMS encryption remediates the stream -> no finding
+            update(
+                "remediated",
+                {"encryption_type": "NONE"},
+                {"encryption_type": "KMS", "kms_key_id": key_arn},
+            ),
+            # Unrelated in-place change leaves the stream unencrypted -> persisting
+            update(
+                "still_unencrypted",
+                {"encryption_type": "NONE", "retention_period": 24},
+                {"encryption_type": "NONE", "retention_period": 48},
+            ),
+            # Disabling KMS encryption -> regression
+            update(
+                "downgraded",
+                {"encryption_type": "KMS", "kms_key_id": key_arn},
+                {"encryption_type": "NONE"},
+                {"kms_key_id": True},
+            ),
+            # Rotating to a KMS key created in the same plan -> no finding
+            update(
+                "rotated_key",
+                {"encryption_type": "KMS", "kms_key_id": key_arn},
+                {"encryption_type": "KMS", "kms_key_id": None},
+                {"kms_key_id": True},
+            ),
+            # The before snapshot never has known-after-apply values, so it must stay
+            # non-compliant instead of borrowing the after-phase unknown marker
+            update(
+                "keyless_before",
+                {"encryption_type": "KMS"},
+                {"encryption_type": "NONE"},
+                {"kms_key_id": True},
+            ),
+        ]
+    )
+    assert report.resources_evaluated == 5
+    assert not report.passed
+    assert [(f.rule_id, f.resource_address, f.change_status) for f in report.findings] == [
+        ("TFPG-KINESIS-001", "aws_kinesis_stream.downgraded", "regression"),
+        ("TFPG-KINESIS-001", "aws_kinesis_stream.keyless_before", "persisting"),
+        ("TFPG-KINESIS-001", "aws_kinesis_stream.still_unencrypted", "persisting"),
+    ]
