@@ -2,17 +2,56 @@
   "format_version": "1.2",
   "resource_changes": [
     {
-      "address": "aws_db_instance.unencrypted",
+      "address": "aws_db_instance.public_plain",
       "mode": "managed",
       "type": "aws_db_instance",
-      "name": "unencrypted",
+      "name": "public_plain",
       "change": {
         "actions": ["create"],
         "before": null,
         "after": {
-          "identifier": "example-db",
+          "apply_immediately": false,
+          "auto_minor_version_upgrade": true,
           "engine": "postgres",
+          "identifier": "example-public-plain",
+          "instance_class": "db.t3.micro",
+          "publicly_accessible": true,
+          "skip_final_snapshot": false,
           "storage_encrypted": false
+        },
+        "after_unknown": {
+          "address": true,
+          "arn": true,
+          "endpoint": true,
+          "id": true,
+          "kms_key_id": true
+        }
+      }
+    },
+    {
+      "address": "aws_rds_cluster.public_by_default",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "public_by_default",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-public-by-default",
+          "db_cluster_instance_class": "db.m6g.xlarge",
+          "engine": "postgres",
+          "engine_mode": "provisioned",
+          "storage_encrypted": true
+        },
+        "after_unknown": {
+          "arn": true,
+          "cluster_resource_id": true,
+          "db_subnet_group_name": true,
+          "endpoint": true,
+          "id": true,
+          "kms_key_id": true,
+          "publicly_accessible": true,
+          "reader_endpoint": true
         }
       }
     }

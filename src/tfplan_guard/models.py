@@ -64,6 +64,8 @@ class Rule:
     remediation: str
     enabled: bool = True
     params: dict[str, Any] = field(default_factory=dict)
+    cwe: tuple[str, ...] = ()
+    cis: tuple[str, ...] = ()
 
     def with_overrides(
         self,
@@ -86,6 +88,8 @@ class Rule:
             remediation=self.remediation,
             enabled=enabled if enabled is not None else self.enabled,
             params=merged_params,
+            cwe=self.cwe,
+            cis=self.cis,
         )
 
 

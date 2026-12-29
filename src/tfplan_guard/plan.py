@@ -62,6 +62,12 @@ class PlanContext:
     def resources_for_phase(self, phase: str) -> dict[str, ResourceSnapshot]:
         return self.before_resources if phase == "before" else self.after_resources
 
+    def has_config_reference(self, resource_address: str, attr_name: str) -> bool:
+        """Return True if the resource configuration assigns attr_name from a reference."""
+        base = _INDEX_SUFFIX_RE.sub("", resource_address)
+        refs = self.config_refs.get(resource_address) or self.config_refs.get(base)
+        return bool(refs and attr_name in refs)
+
     def _ref_matches_target(self, source_addr: str, attr_name: str, target_addr: str) -> bool:
         """Check whether config expression references link source_addr.attr to target_addr."""
         source_match = _INDEX_SUFFIX_RE.search(source_addr)

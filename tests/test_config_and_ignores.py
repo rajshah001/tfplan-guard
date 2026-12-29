@@ -99,6 +99,21 @@ rules:
     assert by_id["TFPG-NET-001"].params["allowed_ports"] == [443]
 
 
+def test_rule_overrides_preserve_cwe_and_cis_mappings(tmp_path: Path) -> None:
+    cfg = tmp_path / "rules.yaml"
+    cfg.write_text("rules:\n  TFPG-RDS-001:\n    severity: critical\n", encoding="utf-8")
+    rules, _, _ = resolve_configuration(config_path=cfg, as_of=FIXED_TODAY)
+    rule = next(r for r in rules if r.id == "TFPG-RDS-001")
+    assert rule.severity == "critical"
+    assert rule.cwe == ("CWE-311", "CWE-668")
+    assert rule.cis == (
+        "CIS AWS Foundations Benchmark v3.0.0/2.3.1",
+        "CIS AWS Foundations Benchmark v3.0.0/2.3.3",
+        "CIS AWS Foundations Benchmark v5.0.0/2.2.1",
+        "CIS AWS Foundations Benchmark v5.0.0/2.2.3",
+    )
+
+
 def test_valid_cli_and_config_ignores_suppress_finding(tmp_path: Path) -> None:
     cfg = tmp_path / "rules.yaml"
     cfg.write_text(

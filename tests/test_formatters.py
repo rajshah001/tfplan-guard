@@ -84,6 +84,32 @@ def test_sarif_sanitizes_absolute_and_stdin_artifact_uris() -> None:
     assert uri_stdin == "terraform-plan.json"
 
 
+def test_sarif_rule_tags_carry_cwe_and_cis_mappings() -> None:
+    sarif = json.loads(render_sarif(_violating_report(), version=__version__))
+    rules = {r["id"]: r for r in sarif["runs"][0]["tool"]["driver"]["rules"]}
+
+    tags = rules["TFPG-RDS-001"]["properties"]["tags"]
+    assert tags == [
+        "security",
+        "terraform",
+        "opentofu",
+        "aws",
+        "CWE-311",
+        "CWE-668",
+        "CIS AWS Foundations Benchmark v3.0.0/2.3.1",
+        "CIS AWS Foundations Benchmark v3.0.0/2.3.3",
+        "CIS AWS Foundations Benchmark v5.0.0/2.2.1",
+        "CIS AWS Foundations Benchmark v5.0.0/2.2.3",
+    ]
+    # Rules without a mapping keep only the baseline tags.
+    assert rules["TFPG-EBS-001"]["properties"]["tags"] == [
+        "security",
+        "terraform",
+        "opentofu",
+        "aws",
+    ]
+
+
 def test_json_output_contains_all_required_fields() -> None:
     report = _violating_report()
     data = json.loads(render_json(report, version=__version__))
