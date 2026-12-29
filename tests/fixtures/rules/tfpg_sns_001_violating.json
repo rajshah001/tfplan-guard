@@ -1,0 +1,40 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_sns_topic.unencrypted",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "unencrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-unencrypted",
+          "kms_master_key_id": null
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
+    },
+    {
+      "address": "aws_sns_topic.legacy_unencrypted",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "legacy_unencrypted",
+      "change": {
+        "actions": ["update"],
+        "before": {
+          "name": "example-legacy-unencrypted",
+          "kms_master_key_id": "",
+          "tags": {"env": "dev"}
+        },
+        "after": {
+          "name": "example-legacy-unencrypted",
+          "kms_master_key_id": "",
+          "tags": {"env": "dev", "team": "platform"}
+        },
+        "after_unknown": {}
+      }
+    }
+  ]
+}

@@ -251,3 +251,115 @@ def test_cross_resource_update_removing_s3_pab_fires_as_regression() -> None:
     assert report.findings[0].rule_id == "TFPG-S3-001"
     assert report.findings[0].resource_address == "aws_s3_bucket.app"
     assert report.findings[0].change_status == "regression"
+
+
+def test_sns_topic_delete_noop_and_read_are_ignored_when_unencrypted() -> None:
+    report = _eval(
+        [
+            {
+                "address": "aws_sns_topic.retired",
+                "mode": "managed",
+                "type": "aws_sns_topic",
+                "name": "retired",
+                "change": {
+                    "actions": ["delete"],
+                    "before": {"name": "example-retired", "kms_master_key_id": ""},
+                    "after": None,
+                },
+            },
+            {
+                "address": "aws_sns_topic.untouched",
+                "mode": "managed",
+                "type": "aws_sns_topic",
+                "name": "untouched",
+                "change": {
+                    "actions": ["no-op"],
+                    "before": {"name": "example-untouched", "kms_master_key_id": ""},
+                    "after": {"name": "example-untouched", "kms_master_key_id": ""},
+                },
+            },
+            {
+                "address": "data.aws_sns_topic.existing",
+                "mode": "data",
+                "type": "aws_sns_topic",
+                "name": "existing",
+                "change": {
+                    "actions": ["read"],
+                    "before": None,
+                    "after": {"name": "example-existing", "kms_master_key_id": ""},
+                },
+            },
+        ]
+    )
+    assert report.findings == []
+    assert report.resources_evaluated == 0
+    assert report.passed
+
+
+def test_sns_topic_update_and_replace_classify_persisting_regression_and_remediation() -> None:
+    report = _eval(
+        [
+            {
+                # Tags-only update leaves the legacy topic unencrypted
+                "address": "aws_sns_topic.legacy",
+                "mode": "managed",
+                "type": "aws_sns_topic",
+                "name": "legacy",
+                "change": {
+                    "actions": ["update"],
+                    "before": {"name": "example-legacy", "kms_master_key_id": "", "tags": None},
+                    "after": {
+                        "name": "example-legacy",
+                        "kms_master_key_id": "",
+                        "tags": {"env": "dev"},
+                    },
+                },
+            },
+            {
+                # Dropping the key removes protection
+                "address": "aws_sns_topic.downgraded",
+                "mode": "managed",
+                "type": "aws_sns_topic",
+                "name": "downgraded",
+                "change": {
+                    "actions": ["update"],
+                    "before": {"name": "example-downgraded", "kms_master_key_id": "alias/aws/sns"},
+                    "after": {"name": "example-downgraded", "kms_master_key_id": ""},
+                },
+            },
+            {
+                # Replaced without a key
+                "address": "aws_sns_topic.replaced",
+                "mode": "managed",
+                "type": "aws_sns_topic",
+                "name": "replaced",
+                "change": {
+                    "actions": ["delete", "create"],
+                    "before": {"name": "example-replaced", "kms_master_key_id": ""},
+                    "after": {"name": "example-replaced-v2", "kms_master_key_id": None},
+                },
+            },
+            {
+                # Adding the key remediates an unencrypted topic
+                "address": "aws_sns_topic.remediated",
+                "mode": "managed",
+                "type": "aws_sns_topic",
+                "name": "remediated",
+                "change": {
+                    "actions": ["update"],
+                    "before": {"name": "example-remediated", "kms_master_key_id": ""},
+                    "after": {"name": "example-remediated", "kms_master_key_id": "alias/aws/sns"},
+                },
+            },
+        ]
+    )
+    by_addr = {f.resource_address: f for f in report.findings}
+    assert set(by_addr) == {
+        "aws_sns_topic.legacy",
+        "aws_sns_topic.downgraded",
+        "aws_sns_topic.replaced",
+    }
+    assert by_addr["aws_sns_topic.legacy"].change_status == "persisting"
+    assert by_addr["aws_sns_topic.downgraded"].change_status == "regression"
+    assert by_addr["aws_sns_topic.replaced"].change_status == "persisting"
+    assert all(f.rule_id == "TFPG-SNS-001" for f in report.findings)
