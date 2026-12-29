@@ -104,6 +104,14 @@ rules:
       - aws_rds_cluster
     attribute_path: storage_encrypted
     predicate: rds_public_or_unencrypted
+    cwe:
+      - CWE-311
+      - CWE-668
+    cis:
+      - CIS AWS Foundations Benchmark v3.0.0/2.3.1
+      - CIS AWS Foundations Benchmark v3.0.0/2.3.3
+      - CIS AWS Foundations Benchmark v5.0.0/2.2.1
+      - CIS AWS Foundations Benchmark v5.0.0/2.2.3
     remediation: >-
       Set publicly_accessible = false and storage_encrypted = true (optionally with a
       customer-managed kms_key_id) on the aws_db_instance or aws_rds_cluster resource.

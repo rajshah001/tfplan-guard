@@ -243,6 +243,8 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
 }
 ```
 
+Rules that map to external standards publish the mapping as rule tags, which GitHub exposes as code scanning filters. `TFPG-RDS-001` carries `CWE-311` (missing encryption of sensitive data), `CWE-668` (exposure of resource to wrong sphere), and the CIS AWS Foundations Benchmark controls for RDS encryption at rest (v3.0.0 `2.3.1`, v5.0.0 `2.2.1`) and public access (v3.0.0 `2.3.3`, v5.0.0 `2.2.3`).
+
 ## GitHub Actions Integration
 
 [`.github/workflows/tfplan-guard.yml`](.github/workflows/tfplan-guard.yml) provides a reusable two-job workflow designed with least privilege:

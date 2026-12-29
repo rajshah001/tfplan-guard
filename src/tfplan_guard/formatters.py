@@ -163,7 +163,7 @@ def _rule_to_sarif(rule: Rule) -> dict[str, Any]:
         },
         "defaultConfiguration": {"level": SARIF_LEVEL[rule.severity]},
         "properties": {
-            "tags": ["security", "terraform", "opentofu", "aws"],
+            "tags": ["security", "terraform", "opentofu", "aws", *rule.cwe, *rule.cis],
             "precision": "high",
             "security-severity": SARIF_SECURITY_SEVERITY[rule.severity],
             "resource_types": list(rule.resource_types),

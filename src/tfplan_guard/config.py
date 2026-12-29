@@ -83,9 +83,19 @@ def load_bundled_rules() -> list[Rule]:
                 remediation=str(entry.get("remediation", "")).strip(),
                 enabled=bool(entry.get("enabled", True)),
                 params=dict(params),
+                cwe=_validate_rule_references(entry.get("cwe"), rule_id=rule_id, key="cwe"),
+                cis=_validate_rule_references(entry.get("cis"), rule_id=rule_id, key="cis"),
             )
         )
     return parsed
+
+
+def _validate_rule_references(value: Any, *, rule_id: str, key: str) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if isinstance(value, list) and all(isinstance(item, str) for item in value):
+        return tuple(value)
+    raise ConfigError(f"Bundled rule {rule_id} {key!r} must be a list of strings.")
 
 
 def _validate_severity(value: Any, *, context: str) -> str:
