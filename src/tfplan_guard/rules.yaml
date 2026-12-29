@@ -208,3 +208,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-SNS-001
+    name: SnsTopicEncryption
+    title: SNS topic missing KMS server-side encryption
+    severity: high
+    resource_types:
+      - aws_sns_topic
+    attribute_path: kms_master_key_id
+    predicate: sns_encrypted
+    remediation: >-
+      Set kms_master_key_id to a customer-managed KMS key ID or ARN (recommended) or
+      "alias/aws/sns" on the aws_sns_topic resource.

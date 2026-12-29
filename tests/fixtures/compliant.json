@@ -318,6 +318,21 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_sns_topic.encrypted_alerts",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "encrypted_alerts",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-encrypted-alerts",
+          "kms_master_key_id": "arn:aws:kms:us-east-1:111122223333:key/example"
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
     }
   ]
 }

@@ -1,0 +1,64 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_sns_topic.customer_key",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "customer_key",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-customer-key",
+          "kms_master_key_id": "arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
+    },
+    {
+      "address": "aws_sns_topic.aws_managed_key",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "aws_managed_key",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-aws-managed-key",
+          "kms_master_key_id": "alias/aws/sns"
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
+    },
+    {
+      "address": "aws_kms_key.generated_key",
+      "mode": "managed",
+      "type": "aws_kms_key",
+      "name": "generated_key",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": "example-generated-key",
+          "enable_key_rotation": true
+        },
+        "after_unknown": {"arn": true, "id": true, "key_id": true}
+      }
+    },
+    {
+      "address": "aws_sns_topic.generated_key",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "generated_key",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-generated-key"
+        },
+        "after_unknown": {"arn": true, "id": true, "kms_master_key_id": true}
+      }
+    }
+  ]
+}

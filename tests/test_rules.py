@@ -409,3 +409,111 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+_SNS_CMK_ARN = "arn:aws:kms:us-east-1:111122223333:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+
+
+@pytest.mark.parametrize(
+    "after",
+    [
+        pytest.param({"name": "example-alerts", "kms_master_key_id": None}, id="null"),
+        pytest.param({"name": "example-alerts"}, id="missing"),
+        pytest.param({"name": "example-alerts", "kms_master_key_id": ""}, id="empty-string"),
+        pytest.param({"name": "example-alerts", "kms_master_key_id": "   "}, id="blank"),
+    ],
+)
+def test_sns_topic_without_kms_master_key_id_violates(after: dict[str, Any]) -> None:
+    report = _evaluate(_make_plan([_create_change("aws_sns_topic.alerts", "aws_sns_topic", after)]))
+    assert [f.rule_id for f in report.findings] == ["TFPG-SNS-001"]
+    finding = report.findings[0]
+    assert finding.attribute_path == "kms_master_key_id"
+    assert finding.change_status == "created"
+    assert not report.passed
+
+
+@pytest.mark.parametrize(
+    "kms_key",
+    [
+        pytest.param(_SNS_CMK_ARN, id="cmk-arn"),
+        pytest.param("alias/aws/sns", id="aws-managed-alias"),
+        pytest.param("1234abcd-12ab-34cd-56ef-1234567890ab", id="key-id"),
+        pytest.param("arn:aws:kms:us-east-1:111122223333:alias/example", id="alias-arn"),
+    ],
+)
+def test_sns_topic_with_kms_master_key_id_passes(kms_key: str) -> None:
+    plan_dict = _make_plan(
+        [_create_change("aws_sns_topic.alerts", "aws_sns_topic", {"kms_master_key_id": kms_key})]
+    )
+    report = _evaluate(plan_dict)
+    assert report.findings == []
+    assert report.passed
+
+
+def _sns_change(address: str, **change: Any) -> dict[str, Any]:
+    return {
+        "address": address,
+        "mode": "managed",
+        "type": "aws_sns_topic",
+        "name": address.split(".")[-1],
+        "change": {"after_unknown": {}, **change},
+    }
+
+
+def test_sns_topic_kms_master_key_unknown_after_apply_is_treated_as_configured() -> None:
+    # kms_master_key_id = aws_kms_key.alerts.arn for a key created in this plan: Terraform
+    # omits the deferred value from 'after' and marks it in 'after_unknown' instead.
+    created_with_new_key = _sns_change(
+        "aws_sns_topic.alerts",
+        actions=["create"],
+        before=None,
+        after={"name": "example-alerts"},
+        after_unknown={"arn": True, "id": True, "kms_master_key_id": True},
+    )
+    assert _evaluate(_make_plan([created_with_new_key])).findings == []
+
+    # Rotating to another key created in this plan must not read as a regression.
+    rotated_to_new_key = _sns_change(
+        "aws_sns_topic.alerts",
+        actions=["update"],
+        before={"name": "example-alerts", "kms_master_key_id": _SNS_CMK_ARN},
+        after={"name": "example-alerts"},
+        after_unknown={"kms_master_key_id": True},
+    )
+    assert _evaluate(_make_plan([rotated_to_new_key])).findings == []
+
+    # Only a deferred kms_master_key_id counts; unknown computed attributes do not.
+    unencrypted = _sns_change(
+        "aws_sns_topic.unencrypted",
+        actions=["create"],
+        before=None,
+        after={"name": "example-unencrypted", "kms_master_key_id": None},
+        after_unknown={"arn": True, "id": True},
+    )
+    report = _evaluate(_make_plan([unencrypted]))
+    assert [f.rule_id for f in report.findings] == ["TFPG-SNS-001"]
+
+
+def test_sns_topic_unknown_marker_survives_deposed_entry_sharing_address() -> None:
+    # A deposed object of the same resource only ever carries ["delete"]; it must not
+    # mask the current object's after_unknown marker.
+    report = _evaluate(
+        _make_plan(
+            [
+                _sns_change(
+                    "aws_sns_topic.alerts",
+                    actions=["update"],
+                    before={"name": "example-alerts", "kms_master_key_id": _SNS_CMK_ARN},
+                    after={"name": "example-alerts"},
+                    after_unknown={"kms_master_key_id": True},
+                ),
+                _sns_change(
+                    "aws_sns_topic.alerts",
+                    actions=["delete"],
+                    before={"name": "example-alerts", "kms_master_key_id": ""},
+                    after=None,
+                ),
+            ]
+        )
+    )
+    assert report.findings == []

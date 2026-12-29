@@ -235,6 +235,21 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_sns_topic.unencrypted_alerts",
+      "mode": "managed",
+      "type": "aws_sns_topic",
+      "name": "unencrypted_alerts",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-unencrypted-alerts",
+          "kms_master_key_id": null
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
     }
   ]
 }

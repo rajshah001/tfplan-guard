@@ -667,6 +667,30 @@ def cloudtrail_log_validation(
     )
 
 
+def sns_encrypted(
+    _resource_type: str,
+    values: dict[str, Any],
+    resource_address: str,
+    plan: PlanContext,
+    phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    kms_key = values.get("kms_master_key_id")
+    if isinstance(kms_key, str) and kms_key.strip():
+        return None
+    if phase == "after" and plan.is_unknown_after_apply(resource_address, "kms_master_key_id"):
+        # kms_master_key_id is Optional but not Computed, so a deferred value (for example
+        # aws_kms_key.example.arn for a key created in this plan) is configured, not absent.
+        return None
+    return PredicateViolation(
+        attribute_path="kms_master_key_id",
+        message=(
+            f"SNS topic kms_master_key_id is {kms_key!r} "
+            '(expected a KMS key ID, ARN, or alias such as "alias/aws/sns").'
+        ),
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +708,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "sns_encrypted": sns_encrypted,
 }
