@@ -1,0 +1,54 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_kms_key.stream",
+      "mode": "managed",
+      "type": "aws_kms_key",
+      "name": "stream",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": "example-stream-key",
+          "key_usage": "ENCRYPT_DECRYPT",
+          "is_enabled": true
+        },
+        "after_unknown": {"arn": true, "id": true, "key_id": true}
+      }
+    },
+    {
+      "address": "aws_kinesis_stream.explicit_key",
+      "mode": "managed",
+      "type": "aws_kinesis_stream",
+      "name": "explicit_key",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-explicit-key",
+          "shard_count": 1,
+          "encryption_type": "KMS",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/example-stream"
+        },
+        "after_unknown": {"arn": true, "id": true}
+      }
+    },
+    {
+      "address": "aws_kinesis_stream.same_plan_key",
+      "mode": "managed",
+      "type": "aws_kinesis_stream",
+      "name": "same_plan_key",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-same-plan-key",
+          "shard_count": 1,
+          "encryption_type": "KMS"
+        },
+        "after_unknown": {"arn": true, "id": true, "kms_key_id": true}
+      }
+    }
+  ]
+}

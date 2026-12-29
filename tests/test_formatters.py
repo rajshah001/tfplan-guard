@@ -93,7 +93,7 @@ def test_json_output_contains_all_required_fields() -> None:
     assert data["fail_on"] == "high"
     assert data["passed"] is False
     assert data["summary"]["violations"] == len(report.findings)
-    assert data["summary"]["resources_evaluated"] == 14
+    assert data["summary"]["resources_evaluated"] == 15
     for item in data["results"]:
         for key in ("rule_id", "severity", "resource_address", "attribute_path", "remediation"):
             assert item[key], f"Missing or empty {key} in JSON result"
@@ -117,3 +117,36 @@ def test_table_output_includes_required_columns_and_pass_summary() -> None:
     compliant_report = evaluate_plan(compliant_plan, load_bundled_rules())
     clean_table = render_table(compliant_report)
     assert clean_table.startswith("PASS: No policy violations found")
+
+
+def test_kinesis_rule_renders_as_high_severity_in_table_json_and_sarif() -> None:
+    plan = load_plan_text(
+        (FIXTURES_DIR / "rules" / "tfpg_kinesis_001_violating.json").read_text(encoding="utf-8"),
+        source="tests/fixtures/rules/tfpg_kinesis_001_violating.json",
+    )
+    report = evaluate_plan(plan, load_bundled_rules())
+    assert not report.passed
+    assert {f.rule_id for f in report.findings} == {"TFPG-KINESIS-001"}
+
+    table = render_table(report)
+    assert "TFPG-KINESIS-001  HIGH" in table
+    assert "FAIL:" in table
+
+    data = json.loads(render_json(report, version=__version__))
+    assert data["passed"] is False
+    assert data["summary"]["by_severity"]["high"] == len(report.findings)
+    assert {item["rule_id"] for item in data["results"]} == {"TFPG-KINESIS-001"}
+
+    sarif = json.loads(render_sarif(report, version=__version__))
+    rules = sarif["runs"][0]["tool"]["driver"]["rules"]
+    kinesis_rule = next(r for r in rules if r["id"] == "TFPG-KINESIS-001")
+    assert kinesis_rule["defaultConfiguration"]["level"] == "error"
+    assert kinesis_rule["properties"]["security-severity"] == "7.5"
+    assert kinesis_rule["properties"]["resource_types"] == ["aws_kinesis_stream"]
+    results = sarif["runs"][0]["results"]
+    assert len(results) == len(report.findings)
+    for res in results:
+        assert res["ruleId"] == "TFPG-KINESIS-001"
+        assert rules[res["ruleIndex"]]["id"] == "TFPG-KINESIS-001"
+        assert res["level"] == "error"
+        assert res["properties"]["severity"] == "high"

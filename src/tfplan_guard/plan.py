@@ -54,10 +54,17 @@ class PlanContext:
             for rc in resource_changes
             if rc.mode == "managed" and ("create" in rc.actions or "update" in rc.actions)
         }
+        self._after_unknown_by_address: dict[str, dict[str, Any]] = {
+            rc.address: rc.after_unknown for rc in resource_changes
+        }
 
     def is_evaluated_change(self, address: str) -> bool:
         """Return True if the resource at address is being evaluated (create/update/replace)."""
         return address in self._evaluated_addresses
+
+    def after_unknown(self, address: str) -> dict[str, Any]:
+        """Return Terraform's after_unknown markers for the change at address (empty if none)."""
+        return self._after_unknown_by_address.get(address, {})
 
     def resources_for_phase(self, phase: str) -> dict[str, ResourceSnapshot]:
         return self.before_resources if phase == "before" else self.after_resources

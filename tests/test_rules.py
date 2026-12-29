@@ -22,13 +22,24 @@ def _make_plan(resource_changes: list[dict[str, Any]], **extra: Any) -> dict[str
     return {"format_version": "1.2", "resource_changes": resource_changes, **extra}
 
 
-def _create_change(address: str, res_type: str, after: dict[str, Any]) -> dict[str, Any]:
+def _create_change(
+    address: str,
+    res_type: str,
+    after: dict[str, Any],
+    *,
+    after_unknown: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     return {
         "address": address,
         "mode": "managed",
         "type": res_type,
         "name": address.split(".")[-1],
-        "change": {"actions": ["create"], "before": None, "after": after},
+        "change": {
+            "actions": ["create"],
+            "before": None,
+            "after": after,
+            "after_unknown": after_unknown or {},
+        },
     }
 
 
@@ -409,3 +420,104 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_kinesis_violations_report_exact_failing_attribute() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_kinesis_stream.default_encryption",
+                "aws_kinesis_stream",
+                {"name": "example-default", "shard_count": 1},
+            ),
+            _create_change(
+                "aws_kinesis_stream.unencrypted",
+                "aws_kinesis_stream",
+                {"name": "example-unencrypted", "shard_count": 1, "encryption_type": "NONE"},
+            ),
+            _create_change(
+                "aws_kinesis_stream.kms_without_key",
+                "aws_kinesis_stream",
+                {"name": "example-no-key", "shard_count": 1, "encryption_type": "KMS"},
+            ),
+            _create_change(
+                "aws_kinesis_stream.kms_empty_key",
+                "aws_kinesis_stream",
+                {
+                    "name": "example-empty-key",
+                    "shard_count": 1,
+                    "encryption_type": "KMS",
+                    "kms_key_id": "",
+                },
+            ),
+            _create_change(
+                "aws_kinesis_stream.kms_blank_key",
+                "aws_kinesis_stream",
+                {
+                    "name": "example-blank-key",
+                    "shard_count": 1,
+                    "encryption_type": "KMS",
+                    "kms_key_id": "   ",
+                },
+            ),
+            # An encryption_type that is only known after apply cannot be verified as KMS
+            _create_change(
+                "aws_kinesis_stream.unknown_encryption_type",
+                "aws_kinesis_stream",
+                {"name": "example-unknown-type", "shard_count": 1, "encryption_type": None},
+                after_unknown={"encryption_type": True},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert report.resources_evaluated == 6
+    assert not report.passed
+    assert [
+        (f.rule_id, f.resource_address, f.attribute_path, f.change_status) for f in report.findings
+    ] == [
+        ("TFPG-KINESIS-001", "aws_kinesis_stream.default_encryption", "encryption_type", "created"),
+        ("TFPG-KINESIS-001", "aws_kinesis_stream.kms_blank_key", "kms_key_id", "created"),
+        ("TFPG-KINESIS-001", "aws_kinesis_stream.kms_empty_key", "kms_key_id", "created"),
+        ("TFPG-KINESIS-001", "aws_kinesis_stream.kms_without_key", "kms_key_id", "created"),
+        ("TFPG-KINESIS-001", "aws_kinesis_stream.unencrypted", "encryption_type", "created"),
+        (
+            "TFPG-KINESIS-001",
+            "aws_kinesis_stream.unknown_encryption_type",
+            "encryption_type",
+            "created",
+        ),
+    ]
+
+
+def test_kinesis_compliant_with_explicit_or_same_plan_kms_key() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_kinesis_stream.explicit_key",
+                "aws_kinesis_stream",
+                {
+                    "encryption_type": "KMS",
+                    "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/example-stream",
+                },
+            ),
+            # kms_key_id = aws_kms_key.example.arn for a key created in the same plan:
+            # unset in change.after and marked known-after-apply in after_unknown
+            _create_change(
+                "aws_kinesis_stream.same_plan_key",
+                "aws_kinesis_stream",
+                {"encryption_type": "KMS", "kms_key_id": None},
+                after_unknown={"arn": True, "id": True, "kms_key_id": True},
+            ),
+            # Unknown computed attributes must not stand in for an unset kms_key_id
+            _create_change(
+                "aws_kinesis_stream.unknown_arn_only",
+                "aws_kinesis_stream",
+                {"encryption_type": "KMS", "kms_key_id": None},
+                after_unknown={"arn": True, "id": True},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.rule_id, f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("TFPG-KINESIS-001", "aws_kinesis_stream.unknown_arn_only", "kms_key_id")
+    ]
