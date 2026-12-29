@@ -1,0 +1,51 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_sqs_queue.kms_encrypted",
+      "mode": "managed",
+      "type": "aws_sqs_queue",
+      "name": "kms_encrypted",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-kms",
+          "kms_master_key_id": "arn:aws:kms:us-east-1:111122223333:key/12345678-1234-1234-1234-123456789012"
+        },
+        "after_unknown": {"id": true, "sqs_managed_sse_enabled": true}
+      }
+    },
+    {
+      "address": "aws_sqs_queue.sse_enabled",
+      "mode": "managed",
+      "type": "aws_sqs_queue",
+      "name": "sse_enabled",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-sse",
+          "kms_master_key_id": null,
+          "sqs_managed_sse_enabled": true
+        },
+        "after_unknown": {"id": true}
+      }
+    },
+    {
+      "address": "aws_sqs_queue.kms_key_created_in_same_plan",
+      "mode": "managed",
+      "type": "aws_sqs_queue",
+      "name": "kms_key_created_in_same_plan",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-kms-same-plan",
+          "sqs_managed_sse_enabled": false
+        },
+        "after_unknown": {"id": true, "kms_master_key_id": true}
+      }
+    }
+  ]
+}

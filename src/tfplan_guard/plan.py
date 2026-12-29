@@ -54,10 +54,17 @@ class PlanContext:
             for rc in resource_changes
             if rc.mode == "managed" and ("create" in rc.actions or "update" in rc.actions)
         }
+        self._after_unknown: dict[str, dict[str, Any]] = {
+            rc.address: rc.after_unknown for rc in resource_changes
+        }
 
     def is_evaluated_change(self, address: str) -> bool:
         """Return True if the resource at address is being evaluated (create/update/replace)."""
         return address in self._evaluated_addresses
+
+    def is_unknown_after(self, address: str, attribute: str) -> bool:
+        """Return True if the attribute of the resource at address is unknown until apply."""
+        return self._after_unknown.get(address, {}).get(attribute) is True
 
     def resources_for_phase(self, phase: str) -> dict[str, ResourceSnapshot]:
         return self.before_resources if phase == "before" else self.after_resources

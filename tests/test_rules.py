@@ -22,13 +22,21 @@ def _make_plan(resource_changes: list[dict[str, Any]], **extra: Any) -> dict[str
     return {"format_version": "1.2", "resource_changes": resource_changes, **extra}
 
 
-def _create_change(address: str, res_type: str, after: dict[str, Any]) -> dict[str, Any]:
+def _create_change(
+    address: str,
+    res_type: str,
+    after: dict[str, Any],
+    after_unknown: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    change: dict[str, Any] = {"actions": ["create"], "before": None, "after": after}
+    if after_unknown:
+        change["after_unknown"] = after_unknown
     return {
         "address": address,
         "mode": "managed",
         "type": res_type,
         "name": address.split(".")[-1],
-        "change": {"actions": ["create"], "before": None, "after": after},
+        "change": change,
     }
 
 
@@ -409,3 +417,128 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_sqs_empty_kms_master_key_id_is_treated_as_unset() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_sqs_queue.empty_key",
+                "aws_sqs_queue",
+                {
+                    "name": "example-empty-key",
+                    "kms_master_key_id": "",
+                    "sqs_managed_sse_enabled": False,
+                },
+            )
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [f.rule_id for f in report.findings] == ["TFPG-SQS-001"]
+    assert report.findings[0].attribute_path == "sqs_managed_sse_enabled"
+    assert report.findings[0].severity == "high"
+
+
+def test_sqs_kms_key_unknown_at_plan_time_is_not_flagged() -> None:
+    # A CMK created in the same plan is unknown until apply, so kms_master_key_id is either
+    # omitted from `after` or written as null. Both look like "unset" in `after` alone.
+    for after in (
+        {"name": "example-kms-same-plan", "sqs_managed_sse_enabled": False},
+        {
+            "name": "example-kms-same-plan",
+            "kms_master_key_id": None,
+            "sqs_managed_sse_enabled": False,
+        },
+    ):
+        plan_dict = _make_plan(
+            [
+                _create_change(
+                    "aws_sqs_queue.kms_same_plan",
+                    "aws_sqs_queue",
+                    after,
+                    after_unknown={"kms_master_key_id": True},
+                )
+            ]
+        )
+        assert _evaluate(plan_dict).findings == []
+        strict = _evaluate(plan_dict, params_override={"TFPG-SQS-001": {"require_kms": True}})
+        assert strict.findings == []
+
+
+def test_sqs_unknown_kms_key_is_matched_per_resource_instance() -> None:
+    # An unknown key on one for_each instance or module-scoped queue must not mask an
+    # unencrypted sibling that shares the same resource block.
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                'aws_sqs_queue.jobs["a"]',
+                "aws_sqs_queue",
+                {"sqs_managed_sse_enabled": False},
+                after_unknown={"kms_master_key_id": True},
+            ),
+            _create_change(
+                'aws_sqs_queue.jobs["b"]',
+                "aws_sqs_queue",
+                {"kms_master_key_id": None, "sqs_managed_sse_enabled": False},
+            ),
+            _create_change(
+                "module.jobs.aws_sqs_queue.with_key",
+                "aws_sqs_queue",
+                {"sqs_managed_sse_enabled": False},
+                after_unknown={"kms_master_key_id": True},
+            ),
+            _create_change(
+                "module.jobs.aws_sqs_queue.without_key",
+                "aws_sqs_queue",
+                {"kms_master_key_id": None, "sqs_managed_sse_enabled": False},
+            ),
+        ]
+    )
+    assert [f.resource_address for f in _evaluate(plan_dict).findings] == [
+        'aws_sqs_queue.jobs["b"]',
+        "module.jobs.aws_sqs_queue.without_key",
+    ]
+
+
+def test_sqs_unconfigured_managed_sse_is_computed_and_not_flagged() -> None:
+    # sqs_managed_sse_enabled is Optional + Computed: unset in HCL is unknown, not false.
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_sqs_queue.defaults",
+                "aws_sqs_queue",
+                {"name": "example-defaults", "kms_master_key_id": None},
+                after_unknown={"sqs_managed_sse_enabled": True},
+            )
+        ]
+    )
+    assert _evaluate(plan_dict).findings == []
+
+
+def test_sqs_require_kms_param_flags_queues_without_a_cmk() -> None:
+    sse_only = _make_plan(
+        [
+            _create_change(
+                "aws_sqs_queue.sse_enabled",
+                "aws_sqs_queue",
+                {"name": "example-sse", "kms_master_key_id": None, "sqs_managed_sse_enabled": True},
+            ),
+            _create_change(
+                "aws_sqs_queue.blank_key",
+                "aws_sqs_queue",
+                {"name": "example-blank-key", "kms_master_key_id": "  "},
+            ),
+            _create_change(
+                "aws_sqs_queue.kms_encrypted",
+                "aws_sqs_queue",
+                {"name": "example-kms", "kms_master_key_id": "alias/example-queue-key"},
+            ),
+        ]
+    )
+    assert _evaluate(sse_only).findings == []
+
+    strict = _evaluate(sse_only, params_override={"TFPG-SQS-001": {"require_kms": True}})
+    assert [(f.resource_address, f.attribute_path) for f in strict.findings] == [
+        ("aws_sqs_queue.blank_key", "kms_master_key_id"),
+        ("aws_sqs_queue.sse_enabled", "kms_master_key_id"),
+    ]
