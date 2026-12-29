@@ -1,0 +1,136 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.analytics",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "analytics",
+      "change": {
+        "actions": ["update"],
+        "before": {
+          "arn": "arn:aws:rds:us-east-1:111122223333:db:example-analytics",
+          "apply_immediately": false,
+          "engine": "postgres",
+          "id": "example-analytics",
+          "identifier": "example-analytics",
+          "instance_class": "db.r6g.large",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+          "publicly_accessible": false,
+          "storage_encrypted": true
+        },
+        "after": {
+          "arn": "arn:aws:rds:us-east-1:111122223333:db:example-analytics",
+          "apply_immediately": true,
+          "engine": "postgres",
+          "id": "example-analytics",
+          "identifier": "example-analytics",
+          "instance_class": "db.r6g.large",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+          "publicly_accessible": true,
+          "storage_encrypted": true
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_db_instance.legacy",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "legacy",
+      "change": {
+        "actions": ["update"],
+        "before": {
+          "arn": "arn:aws:rds:us-east-1:111122223333:db:example-legacy",
+          "apply_immediately": true,
+          "engine": "mysql",
+          "id": "example-legacy",
+          "identifier": "example-legacy",
+          "instance_class": "db.t3.micro",
+          "publicly_accessible": true,
+          "storage_encrypted": false
+        },
+        "after": {
+          "arn": "arn:aws:rds:us-east-1:111122223333:db:example-legacy",
+          "apply_immediately": true,
+          "engine": "mysql",
+          "id": "example-legacy",
+          "identifier": "example-legacy",
+          "instance_class": "db.t3.micro",
+          "publicly_accessible": false,
+          "storage_encrypted": false
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_db_instance.reporting",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "reporting",
+      "change": {
+        "actions": ["update"],
+        "before": {
+          "arn": "arn:aws:rds:us-east-1:111122223333:db:example-reporting",
+          "apply_immediately": false,
+          "engine": "postgres",
+          "id": "example-reporting",
+          "identifier": "example-reporting",
+          "instance_class": "db.t3.micro",
+          "publicly_accessible": true,
+          "storage_encrypted": false
+        },
+        "after": {
+          "arn": "arn:aws:rds:us-east-1:111122223333:db:example-reporting",
+          "apply_immediately": false,
+          "engine": "postgres",
+          "id": "example-reporting",
+          "identifier": "example-reporting",
+          "instance_class": "db.t3.small",
+          "publicly_accessible": true,
+          "storage_encrypted": false
+        },
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_rds_cluster.metrics",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "metrics",
+      "change": {
+        "actions": ["delete", "create"],
+        "before": {
+          "arn": "arn:aws:rds:us-east-1:111122223333:cluster:example-metrics",
+          "cluster_identifier": "example-metrics",
+          "db_cluster_instance_class": "db.m6g.xlarge",
+          "db_subnet_group_name": "example-subnets",
+          "engine": "postgres",
+          "engine_mode": "provisioned",
+          "id": "example-metrics",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+          "publicly_accessible": false,
+          "storage_encrypted": true
+        },
+        "after": {
+          "cluster_identifier": "example-metrics",
+          "db_cluster_instance_class": "db.m6g.xlarge",
+          "db_subnet_group_name": "example-subnets",
+          "engine": "postgres",
+          "engine_mode": "provisioned",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+          "publicly_accessible": true,
+          "storage_encrypted": true
+        },
+        "after_unknown": {
+          "arn": true,
+          "cluster_resource_id": true,
+          "endpoint": true,
+          "id": true,
+          "reader_endpoint": true
+        },
+        "replace_paths": [["publicly_accessible"]]
+      }
+    }
+  ]
+}

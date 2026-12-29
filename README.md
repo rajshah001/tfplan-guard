@@ -5,6 +5,7 @@ A zero-dependency CI guardrail that reads `terraform show -json` or `tofu show -
 - **Offline & credential-free:** Evaluates static plan JSON directly — no cloud credentials, no network calls, and no provider downloads.
 - **Zero runtime dependencies:** Uses only the Python standard library (`argparse`, `json`, `importlib.resources`, and a built-in strict YAML subset parser).
 - **Change-aware evaluation:** Evaluates only `create`, `update`, and `replace` actions. On updates, compares `change.before` against `change.after` so remediations pass while persisting misconfigurations and regressions that remove protection are blocked. `delete`, `no-op`, and `read` actions are ignored.
+- **Plan-time unknowns resolved, not guessed:** An `aws_rds_cluster` reports `publicly_accessible` as unknown at plan time whenever it is left unset, so `TFPG-RDS-001` resolves it from the provider's documented default instead of guessing: compliant plans stay clean and clusters that are public by default are still blocked (see [Unknown Values](#unknown-values)).
 - **Accountable exceptions:** Every `--ignore` or config `ignores` override requires an explicit `owner` and an unexpired ISO 8601 `expires` date (`YYYY-MM-DD`). Missing-owner or expired entries are rejected with exit code `2`.
 - **CI-native outputs:** Emits terminal tables, structured JSON, and OASIS SARIF 2.1.0 ready for the GitHub Security tab.
 
@@ -71,7 +72,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-NET-001` | `high` | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | `ingress.cidr_blocks` | Security group ingress must not expose `0.0.0.0/0` or `::/0` outside `allowed_ports` (default `[80, 443]`) |
 | `TFPG-EC2-001` | `high` | `aws_instance` | `metadata_options.http_tokens` | EC2 instance must enforce IMDSv2 (`http_tokens = "required"`) or disable IMDS |
 | `TFPG-EBS-001` | `high` | `aws_ebs_volume` | `encrypted` | EBS volume must enable encryption at rest (`encrypted = true`) |
-| `TFPG-RDS-001` | `high` | `aws_db_instance`, `aws_rds_cluster` | `storage_encrypted` | RDS instance or Aurora cluster must enable storage encryption (`storage_encrypted = true`) |
+| `TFPG-RDS-001` | `high` | `aws_db_instance`, `aws_rds_cluster` | `publicly_accessible` / `storage_encrypted` | RDS instance or Aurora cluster must not be publicly accessible and must enable storage encryption (`storage_encrypted = true`) |
 | `TFPG-CACHE-001` | `high` | `aws_elasticache_replication_group` | `at_rest_encryption_enabled` | ElastiCache replication group must enable encryption at rest |
 | `TFPG-DDB-001` | `medium` | `aws_dynamodb_table` | `server_side_encryption.enabled` | DynamoDB table must enable `server_side_encryption` |
 | `TFPG-EFS-001` | `high` | `aws_efs_file_system`, `aws_efs_mount_target` | `encrypted` / `file_system_id` | EFS file system (and any mount target referencing it) must enable encryption at rest |
@@ -80,6 +81,14 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
 | `TFPG-CT-001` | `medium` | `aws_cloudtrail` | `enable_log_file_validation` | CloudTrail trail must enable log file validation (`enable_log_file_validation = true`) |
+
+### Unknown Values
+
+Terraform reports an attribute it cannot resolve at plan time as absent from `change.after` and `true` in `change.after_unknown` ("known after apply"). `TFPG-RDS-001` never guesses at such a value: it either resolves it from the provider's documented default or fails closed.
+
+- `aws_db_instance.publicly_accessible` — the provider resolves an unset value to `false` in the plan, so only an explicit `true` fails.
+- `aws_rds_cluster.publicly_accessible` — applies to Multi-AZ DB clusters (those with `db_cluster_instance_class`) and is unknown when unset. It fails when `db_subnet_group_name` is `default` or not set at all, because the provider then defaults it to `true`; a non-default or not-yet-known subnet group passes.
+- `storage_encrypted` — fails closed. An unknown or unset value cannot prove encryption, so the finding message says so instead of assuming compliance (AWS defaults it to `false` for provisioned clusters and RDS instances).
 
 ## Configuration & Accountable Exceptions
 

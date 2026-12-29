@@ -2,17 +2,79 @@
   "format_version": "1.2",
   "resource_changes": [
     {
-      "address": "aws_rds_cluster.encrypted_aurora",
+      "address": "aws_db_instance.private_encrypted",
       "mode": "managed",
-      "type": "aws_rds_cluster",
-      "name": "encrypted_aurora",
+      "type": "aws_db_instance",
+      "name": "private_encrypted",
       "change": {
         "actions": ["create"],
         "before": null,
         "after": {
-          "cluster_identifier": "example-aurora",
-          "engine": "aurora-postgresql",
+          "engine": "postgres",
+          "identifier": "example-private-encrypted",
+          "instance_class": "db.t3.micro",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+          "publicly_accessible": false,
           "storage_encrypted": true
+        },
+        "after_unknown": {
+          "address": true,
+          "arn": true,
+          "endpoint": true,
+          "id": true
+        }
+      }
+    },
+    {
+      "address": "aws_rds_cluster.private_aurora",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "private_aurora",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-private-aurora",
+          "db_subnet_group_name": "example-subnets",
+          "engine": "aurora-postgresql",
+          "engine_mode": "provisioned",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/11111111-2222-3333-4444-555555555555",
+          "publicly_accessible": false,
+          "storage_encrypted": true
+        },
+        "after_unknown": {
+          "arn": true,
+          "cluster_resource_id": true,
+          "endpoint": true,
+          "id": true,
+          "reader_endpoint": true
+        }
+      }
+    },
+    {
+      "address": "aws_rds_cluster.private_multiaz",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "private_multiaz",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "cluster_identifier": "example-private-multiaz",
+          "db_cluster_instance_class": "db.m6g.xlarge",
+          "db_subnet_group_name": "example-subnets",
+          "engine": "postgres",
+          "engine_mode": "provisioned",
+          "storage_encrypted": true
+        },
+        "after_unknown": {
+          "arn": true,
+          "cluster_resource_id": true,
+          "endpoint": true,
+          "id": true,
+          "kms_key_id": true,
+          "publicly_accessible": true,
+          "reader_endpoint": true
         }
       }
     }

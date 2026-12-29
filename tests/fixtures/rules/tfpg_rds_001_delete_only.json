@@ -1,0 +1,48 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.retired",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "retired",
+      "action_reason": "delete_because_no_resource_config",
+      "change": {
+        "actions": ["delete"],
+        "before": {
+          "arn": "arn:aws:rds:us-east-1:111122223333:db:example-retired",
+          "engine": "postgres",
+          "id": "example-retired",
+          "identifier": "example-retired",
+          "instance_class": "db.t3.micro",
+          "publicly_accessible": true,
+          "skip_final_snapshot": true,
+          "storage_encrypted": false
+        },
+        "after": null,
+        "after_unknown": {}
+      }
+    },
+    {
+      "address": "aws_rds_cluster.retired",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "retired",
+      "action_reason": "delete_because_no_resource_config",
+      "change": {
+        "actions": ["delete"],
+        "before": {
+          "arn": "arn:aws:rds:us-east-1:111122223333:cluster:example-retired",
+          "cluster_identifier": "example-retired",
+          "engine": "aurora-postgresql",
+          "id": "example-retired",
+          "publicly_accessible": true,
+          "skip_final_snapshot": true,
+          "storage_encrypted": false
+        },
+        "after": null,
+        "after_unknown": {}
+      }
+    }
+  ]
+}

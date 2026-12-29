@@ -409,3 +409,287 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+def test_rds_public_access_fires_independently_of_encryption() -> None:
+    plan_dict = _make_plan(
+        [
+            _create_change(
+                "aws_db_instance.public_encrypted",
+                "aws_db_instance",
+                {"publicly_accessible": True, "storage_encrypted": True},
+            ),
+            _create_change(
+                "aws_db_instance.public_plain",
+                "aws_db_instance",
+                {"publicly_accessible": True, "storage_encrypted": False},
+            ),
+            _create_change(
+                "aws_rds_cluster.public_aurora",
+                "aws_rds_cluster",
+                {"publicly_accessible": True, "storage_encrypted": True},
+            ),
+        ]
+    )
+    report = _evaluate(plan_dict)
+    assert [(f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("aws_db_instance.public_encrypted", "publicly_accessible"),
+        ("aws_db_instance.public_plain", "publicly_accessible"),
+        ("aws_rds_cluster.public_aurora", "publicly_accessible"),
+    ]
+    messages = {f.resource_address: f.message for f in report.findings}
+    assert messages["aws_db_instance.public_encrypted"] == (
+        "RDS instance is publicly accessible (publicly_accessible = true)."
+    )
+    assert messages["aws_db_instance.public_plain"] == (
+        "RDS instance is publicly accessible (publicly_accessible = true) "
+        "and storage_encrypted is False (expected true)."
+    )
+    assert messages["aws_rds_cluster.public_aurora"] == (
+        "Aurora/RDS cluster is publicly accessible (publicly_accessible = true)."
+    )
+
+
+def test_rds_unknown_values_are_resolved_without_false_positives() -> None:
+    # The AWS provider reports Optional + Computed attributes such as
+    # aws_rds_cluster.publicly_accessible as absent from change.after with an
+    # after_unknown marker. An unknown value is only called public when the provider
+    # default resolves it to true; unknown encryption is never assumed compliant.
+    def create(
+        address: str, res_type: str, after: dict[str, Any], unknown: dict[str, Any]
+    ) -> dict[str, Any]:
+        change = _create_change(address, res_type, after)
+        change["change"]["after_unknown"] = unknown
+        return change
+
+    report = _evaluate(
+        _make_plan(
+            [
+                create(
+                    "aws_db_instance.encrypted",
+                    "aws_db_instance",
+                    {"storage_encrypted": True},
+                    {"publicly_accessible": True},
+                ),
+                create(
+                    "aws_rds_cluster.aurora",
+                    "aws_rds_cluster",
+                    {"engine": "aurora-postgresql", "storage_encrypted": True},
+                    {"publicly_accessible": True},
+                ),
+                create(
+                    "aws_rds_cluster.custom_subnets",
+                    "aws_rds_cluster",
+                    {
+                        "db_cluster_instance_class": "db.m6g.xlarge",
+                        "db_subnet_group_name": "example-subnets",
+                        "storage_encrypted": True,
+                    },
+                    {"publicly_accessible": True},
+                ),
+                create(
+                    "aws_rds_cluster.unset_encryption",
+                    "aws_rds_cluster",
+                    {},
+                    {"publicly_accessible": True, "storage_encrypted": True},
+                ),
+            ]
+        )
+    )
+    assert [(f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("aws_rds_cluster.unset_encryption", "storage_encrypted")
+    ]
+    assert report.findings[0].message == (
+        "Aurora/RDS cluster storage_encrypted is not set or is unknown at plan time "
+        "(expected true)."
+    )
+
+
+def test_rds_multiaz_cluster_public_by_default_is_flagged() -> None:
+    # publicly_accessible applies to Multi-AZ DB clusters and is unknown when unset; the
+    # provider then defaults it to true unless db_subnet_group_name names a non-default
+    # subnet group.
+    def multiaz(address: str, **attrs: Any) -> dict[str, Any]:
+        values = {
+            "cluster_identifier": address.split(".")[-1],
+            "db_cluster_instance_class": "db.m6g.xlarge",
+            "engine": "postgres",
+            "storage_encrypted": True,
+            **attrs,
+        }
+        unknown = {
+            key: True
+            for key in ("db_subnet_group_name", "publicly_accessible")
+            if key not in values
+        }
+        return {
+            "address": address,
+            "mode": "managed",
+            "type": "aws_rds_cluster",
+            "name": address.split(".")[-1],
+            "change": {
+                "actions": ["create"],
+                "before": None,
+                "after": values,
+                "after_unknown": unknown,
+            },
+        }
+
+    by_default = (
+        "Aurora/RDS cluster is publicly accessible (publicly_accessible is not set and "
+        "db_subnet_group_name is not set or 'default', so the provider default is true)."
+    )
+    report = _evaluate(
+        _make_plan(
+            [
+                multiaz("aws_rds_cluster.default_subnets", db_subnet_group_name="default"),
+                multiaz("aws_rds_cluster.no_subnets"),
+                multiaz("aws_rds_cluster.custom_subnets", db_subnet_group_name="example-subnets"),
+                multiaz("aws_rds_cluster.explicit_private", publicly_accessible=False),
+                multiaz(
+                    "aws_rds_cluster.explicit_public",
+                    db_subnet_group_name="example-subnets",
+                    publicly_accessible=True,
+                ),
+            ]
+        )
+    )
+    assert [(f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("aws_rds_cluster.default_subnets", "publicly_accessible"),
+        ("aws_rds_cluster.explicit_public", "publicly_accessible"),
+        ("aws_rds_cluster.no_subnets", "publicly_accessible"),
+    ]
+    messages = {f.resource_address: f.message for f in report.findings}
+    assert messages["aws_rds_cluster.default_subnets"] == by_default
+    assert messages["aws_rds_cluster.no_subnets"] == by_default
+    assert messages["aws_rds_cluster.explicit_public"] == (
+        "Aurora/RDS cluster is publicly accessible (publicly_accessible = true)."
+    )
+
+
+def test_rds_multiaz_cluster_with_unresolved_subnet_group_reference_is_not_public() -> None:
+    # db_subnet_group_name is unknown at plan time because it references a subnet group
+    # created in the same plan; that is a configured value, not the default subnet group.
+    def pending_subnet_group(address: str) -> dict[str, Any]:
+        return {
+            "address": address,
+            "mode": "managed",
+            "type": "aws_rds_cluster",
+            "name": address.split(".")[-1],
+            "change": {
+                "actions": ["create"],
+                "before": None,
+                "after": {
+                    "db_cluster_instance_class": "db.m6g.xlarge",
+                    "storage_encrypted": True,
+                },
+                "after_unknown": {"db_subnet_group_name": True, "publicly_accessible": True},
+            },
+        }
+
+    subnet_group_expression = {
+        "db_subnet_group_name": {"references": ["aws_db_subnet_group.rds.name"]}
+    }
+    plan_dict = _make_plan(
+        [
+            pending_subnet_group("module.db.aws_rds_cluster.maz"),
+            pending_subnet_group("aws_rds_cluster.sharded[0]"),
+        ],
+        configuration={
+            "root_module": {
+                "resources": [
+                    {
+                        "address": "aws_rds_cluster.sharded",
+                        "expressions": subnet_group_expression,
+                    }
+                ],
+                "module_calls": {
+                    "db": {
+                        "module": {
+                            "resources": [
+                                {
+                                    "address": "aws_rds_cluster.maz",
+                                    "expressions": subnet_group_expression,
+                                }
+                            ]
+                        }
+                    }
+                },
+            }
+        },
+    )
+    report = _evaluate(plan_dict)
+    assert report.resources_evaluated == 2
+    assert report.findings == []
+
+
+def test_rds_updates_that_restore_privacy_or_encryption_do_not_fire() -> None:
+    report = _evaluate(
+        _make_plan(
+            [
+                {
+                    "address": "aws_db_instance.locked_down",
+                    "mode": "managed",
+                    "type": "aws_db_instance",
+                    "name": "locked_down",
+                    "change": {
+                        "actions": ["update"],
+                        "before": {"publicly_accessible": True, "storage_encrypted": True},
+                        "after": {"publicly_accessible": False, "storage_encrypted": True},
+                    },
+                },
+                {
+                    "address": "aws_rds_cluster.reencrypted",
+                    "mode": "managed",
+                    "type": "aws_rds_cluster",
+                    "name": "reencrypted",
+                    "change": {
+                        "actions": ["delete", "create"],
+                        "before": {"publicly_accessible": True, "storage_encrypted": False},
+                        "after": {"publicly_accessible": False, "storage_encrypted": True},
+                    },
+                },
+            ]
+        )
+    )
+    assert report.findings == []
+    assert report.resources_evaluated == 2
+    assert report.passed
+
+
+@pytest.mark.parametrize(
+    "fixture,expected,evaluated",
+    [
+        (
+            "tfpg_rds_001_violating.json",
+            [
+                ("aws_db_instance.public_plain", "publicly_accessible", "created"),
+                ("aws_rds_cluster.public_by_default", "publicly_accessible", "created"),
+            ],
+            2,
+        ),
+        ("tfpg_rds_001_compliant.json", [], 3),
+        (
+            "tfpg_rds_001_insecure_update.json",
+            [
+                ("aws_db_instance.analytics", "publicly_accessible", "regression"),
+                ("aws_db_instance.legacy", "storage_encrypted", "persisting"),
+                ("aws_db_instance.reporting", "publicly_accessible", "persisting"),
+                ("aws_rds_cluster.metrics", "publicly_accessible", "regression"),
+            ],
+            4,
+        ),
+        ("tfpg_rds_001_delete_only.json", [], 0),
+    ],
+)
+def test_rds_001_fixtures_cover_insecure_create_update_and_delete(
+    fixture: str, expected: list[tuple[str, str, str]], evaluated: int
+) -> None:
+    fixture_path = RULE_FIXTURES_DIR / fixture
+    plan = load_plan_text(fixture_path.read_text(encoding="utf-8"), source=str(fixture_path))
+    report = evaluate_plan(plan, load_bundled_rules())
+
+    found = [(f.resource_address, f.attribute_path, f.change_status) for f in report.findings]
+    assert found == expected
+    assert report.resources_evaluated == evaluated
+    assert report.passed is (not expected)

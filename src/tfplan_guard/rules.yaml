@@ -96,17 +96,19 @@ rules:
       on the aws_ebs_volume resource.
 
   - id: TFPG-RDS-001
-    name: RdsStorageEncrypted
-    title: RDS instance or Aurora cluster storage is not encrypted
+    name: RdsPublicOrUnencrypted
+    title: RDS instance or Aurora cluster is publicly accessible or unencrypted
     severity: high
     resource_types:
       - aws_db_instance
       - aws_rds_cluster
     attribute_path: storage_encrypted
-    predicate: rds_encrypted
+    predicate: rds_public_or_unencrypted
     remediation: >-
-      Set storage_encrypted = true (and optionally configure kms_key_id) on the
-      aws_db_instance or aws_rds_cluster resource.
+      Set publicly_accessible = false and storage_encrypted = true (optionally with a
+      customer-managed kms_key_id) on the aws_db_instance or aws_rds_cluster resource.
+      Changing storage_encrypted forces replacement, so encrypt existing data by
+      restoring from an encrypted snapshot copy.
 
   - id: TFPG-CACHE-001
     name: ElastiCacheAtRestEncryption

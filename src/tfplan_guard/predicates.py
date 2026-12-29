@@ -437,23 +437,65 @@ def ebs_encrypted(
     )
 
 
-def rds_encrypted(
+def _encryption_detail(value: Any) -> str:
+    if value is None:
+        return "is not set or is unknown at plan time"
+    return f"is {value!r}"
+
+
+def _public_access_reason(
     resource_type: str,
     values: dict[str, Any],
-    _resource_address: str,
-    _plan: PlanContext,
+    resource_address: str,
+    plan: PlanContext,
+) -> str | None:
+    """Explain how a resource is publicly accessible, or return None when it is not."""
+    public = values.get("publicly_accessible")
+    if isinstance(public, bool):
+        return "publicly_accessible = true" if public else None
+
+    # Only Multi-AZ DB clusters (those with db_cluster_instance_class) honor
+    # publicly_accessible, which is Optional + Computed and therefore unknown at plan
+    # time when unset. The provider then defaults it to true unless db_subnet_group_name
+    # names a non-default subnet group.
+    if resource_type != "aws_rds_cluster" or not values.get("db_cluster_instance_class"):
+        return None
+    subnet_group = values.get("db_subnet_group_name")
+    uses_default_subnets = subnet_group == "default" or (
+        not subnet_group and not plan.has_config_reference(resource_address, "db_subnet_group_name")
+    )
+    if not uses_default_subnets:
+        return None
+    return (
+        "publicly_accessible is not set and db_subnet_group_name is not set or 'default', "
+        "so the provider default is true"
+    )
+
+
+def rds_public_or_unencrypted(
+    resource_type: str,
+    values: dict[str, Any],
+    resource_address: str,
+    plan: PlanContext,
     _phase: str,
     _params: dict[str, Any],
 ) -> PredicateViolation | None:
-    if values.get("storage_encrypted") is True:
+    exposure = _public_access_reason(resource_type, values, resource_address, plan)
+    encrypted = values.get("storage_encrypted")
+    if exposure is None and encrypted is True:
         return None
+
     label = "Aurora/RDS cluster" if resource_type == "aws_rds_cluster" else "RDS instance"
-    return PredicateViolation(
-        attribute_path="storage_encrypted",
-        message=(
-            f"{label} storage_encrypted is {values.get('storage_encrypted')!r} (expected true)."
-        ),
-    )
+    encryption = f"storage_encrypted {_encryption_detail(encrypted)} (expected true)"
+    if exposure is None:
+        return PredicateViolation(
+            attribute_path="storage_encrypted",
+            message=f"{label} {encryption}.",
+        )
+    message = f"{label} is publicly accessible ({exposure})"
+    if encrypted is not True:
+        message += f" and {encryption}"
+    return PredicateViolation(attribute_path="publicly_accessible", message=f"{message}.")
 
 
 def elasticache_encrypted(
@@ -675,7 +717,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "security_group_public_ingress": security_group_public_ingress,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
-    "rds_encrypted": rds_encrypted,
+    "rds_public_or_unencrypted": rds_public_or_unencrypted,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
     "efs_encrypted": efs_encrypted,
