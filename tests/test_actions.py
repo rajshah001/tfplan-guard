@@ -251,3 +251,71 @@ def test_cross_resource_update_removing_s3_pab_fires_as_regression() -> None:
     assert report.findings[0].rule_id == "TFPG-S3-001"
     assert report.findings[0].resource_address == "aws_s3_bucket.app"
     assert report.findings[0].change_status == "regression"
+
+
+def test_sqs_queue_delete_is_skipped_even_when_unencrypted() -> None:
+    report = _eval(
+        [
+            {
+                "address": "aws_sqs_queue.legacy_unencrypted",
+                "mode": "managed",
+                "type": "aws_sqs_queue",
+                "name": "legacy_unencrypted",
+                "change": {
+                    "actions": ["delete"],
+                    "before": {
+                        "name": "example-legacy-unencrypted",
+                        "kms_master_key_id": None,
+                        "sqs_managed_sse_enabled": False,
+                    },
+                    "after": None,
+                    "after_unknown": {},
+                },
+            }
+        ]
+    )
+    assert report.findings == []
+    assert report.resources_evaluated == 0
+    assert report.passed
+
+
+def test_sqs_queue_update_regression_persisting_and_remediation() -> None:
+    def _update(
+        address: str, before_sse: bool, after_sse: bool, before_kms: str | None = None
+    ) -> dict[str, Any]:
+        name = address.split(".")[-1]
+        return {
+            "address": address,
+            "mode": "managed",
+            "type": "aws_sqs_queue",
+            "name": name,
+            "change": {
+                "actions": ["update"],
+                "before": {
+                    "name": name,
+                    "kms_master_key_id": before_kms,
+                    "sqs_managed_sse_enabled": before_sse,
+                },
+                "after": {
+                    "name": name,
+                    "kms_master_key_id": None,
+                    "sqs_managed_sse_enabled": after_sse,
+                },
+            },
+        }
+
+    report = _eval(
+        [
+            _update("aws_sqs_queue.regressed", True, False),
+            _update("aws_sqs_queue.kms_key_removed", False, False, before_kms="alias/old-key"),
+            _update("aws_sqs_queue.persisting", False, False),
+            _update("aws_sqs_queue.remediated", False, True),
+        ]
+    )
+    assert report.resources_evaluated == 4
+    assert {f.resource_address: f.change_status for f in report.findings} == {
+        "aws_sqs_queue.regressed": "regression",
+        "aws_sqs_queue.kms_key_removed": "regression",
+        "aws_sqs_queue.persisting": "persisting",
+    }
+    assert all(f.rule_id == "TFPG-SQS-001" for f in report.findings)

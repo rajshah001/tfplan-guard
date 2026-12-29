@@ -235,6 +235,22 @@
         },
         "after_unknown": {"arn": true}
       }
+    },
+    {
+      "address": "aws_sqs_queue.plaintext_jobs",
+      "mode": "managed",
+      "type": "aws_sqs_queue",
+      "name": "plaintext_jobs",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "example-plaintext-jobs",
+          "kms_master_key_id": null,
+          "sqs_managed_sse_enabled": false
+        },
+        "after_unknown": {"id": true}
+      }
     }
   ]
 }

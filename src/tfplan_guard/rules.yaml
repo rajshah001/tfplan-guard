@@ -208,3 +208,17 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-SQS-001
+    name: SqsEncryptionAtRest
+    title: SQS queue is not encrypted at rest or lacks a required KMS master key
+    severity: high
+    resource_types:
+      - aws_sqs_queue
+    attribute_path: sqs_managed_sse_enabled
+    predicate: sqs_encrypted
+    params:
+      require_kms: false
+    remediation: >-
+      Set sqs_managed_sse_enabled = true or configure kms_master_key_id with a
+      customer-managed KMS key on the aws_sqs_queue resource.

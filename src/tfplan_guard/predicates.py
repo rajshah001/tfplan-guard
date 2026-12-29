@@ -667,6 +667,37 @@ def cloudtrail_log_validation(
     )
 
 
+def sqs_encrypted(
+    _resource_type: str,
+    values: dict[str, Any],
+    resource_address: str,
+    plan: PlanContext,
+    phase: str,
+    params: dict[str, Any],
+) -> PredicateViolation | None:
+    kms_key = values.get("kms_master_key_id")
+    if isinstance(kms_key, str) and kms_key.strip():
+        return None
+    # A KMS key created in the same plan is unknown until apply (null or absent in `after`),
+    # which otherwise looks identical to an unencrypted queue that disables managed SSE.
+    if phase == "after" and plan.is_unknown_after(resource_address, "kms_master_key_id"):
+        return None
+    if values.get("sqs_managed_sse_enabled") is False:
+        return PredicateViolation(
+            attribute_path="sqs_managed_sse_enabled",
+            message=(
+                "SQS queue has sqs_managed_sse_enabled = false and no kms_master_key_id "
+                "(queue is unencrypted)."
+            ),
+        )
+    if params.get("require_kms") is True:
+        return PredicateViolation(
+            attribute_path="kms_master_key_id",
+            message="SQS queue has no kms_master_key_id while a KMS CMK is required.",
+        )
+    return None
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -684,4 +715,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "sqs_encrypted": sqs_encrypted,
 }

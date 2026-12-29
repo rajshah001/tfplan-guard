@@ -80,6 +80,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
 | `TFPG-CT-001` | `medium` | `aws_cloudtrail` | `enable_log_file_validation` | CloudTrail trail must enable log file validation (`enable_log_file_validation = true`) |
+| `TFPG-SQS-001` | `high` | `aws_sqs_queue` | `sqs_managed_sse_enabled` / `kms_master_key_id` | SQS queue must not disable SQS-managed SSE (`sqs_managed_sse_enabled = false`) without a `kms_master_key_id`; a `kms_master_key_id` unknown until apply is not flagged. Set `params: { require_kms: true }` to require a KMS CMK |
 
 ## Configuration & Accountable Exceptions
 
@@ -98,6 +99,9 @@ rules:
   TFPG-NET-001:
     severity: critical
     allowed_ports: [443]
+  TFPG-SQS-001:
+    params:
+      require_kms: true
   TFPG-DDB-001:
     enabled: false
 
@@ -140,7 +144,7 @@ FAIL: 1 violation(s) across 1 resource(s) [high=1] (evaluated=1, ignored=0, fail
 Observed output from `python -m tfplan_guard tests/fixtures/compliant.json`:
 
 ```text
-PASS: No policy violations found (18 resource(s) evaluated).
+PASS: No policy violations found (19 resource(s) evaluated).
 ```
 
 ### SARIF 2.1.0

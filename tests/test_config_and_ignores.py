@@ -99,6 +99,34 @@ rules:
     assert by_id["TFPG-NET-001"].params["allowed_ports"] == [443]
 
 
+def test_config_require_kms_param_override_must_be_a_boolean(tmp_path: Path) -> None:
+    cfg = tmp_path / "rules.yaml"
+    cfg.write_text(
+        """
+rules:
+  TFPG-SQS-001:
+    params:
+      require_kms: true
+""",
+        encoding="utf-8",
+    )
+    rules, _, _ = resolve_configuration(config_path=cfg, as_of=FIXED_TODAY)
+    by_id = {r.id: r for r in rules}
+    assert by_id["TFPG-SQS-001"].params["require_kms"] is True
+
+    cfg.write_text(
+        """
+rules:
+  TFPG-SQS-001:
+    params:
+      require_kms: "yes"
+""",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match="require_kms"):
+        resolve_configuration(config_path=cfg, as_of=FIXED_TODAY)
+
+
 def test_valid_cli_and_config_ignores_suppress_finding(tmp_path: Path) -> None:
     cfg = tmp_path / "rules.yaml"
     cfg.write_text(

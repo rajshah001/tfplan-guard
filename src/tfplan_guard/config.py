@@ -311,6 +311,8 @@ def load_user_config(
                     params["allowed_ports"] = _validate_allowed_ports(
                         params["allowed_ports"], context=f"{path} rule {rid}"
                     )
+                if "require_kms" in params and not isinstance(params["require_kms"], bool):
+                    raise ConfigError(f"'require_kms' for rule {rid} in {path} must be a boolean.")
                 if params:
                     entry["params"] = params
                 overrides[rid] = entry
