@@ -1,6 +1,76 @@
 {
   "format_version": "1.2",
+  "terraform_version": "1.13.11",
   "resource_changes": [
+    {
+      "address": "aws_iam_group_policy.billing_reader",
+      "mode": "managed",
+      "type": "aws_iam_group_policy",
+      "name": "billing_reader",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "group": "example-finance",
+          "name": "billing-reader",
+          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":[\"aws-portal:ViewBilling\",\"aws-portal:ViewUsage\"],\"Effect\":\"Allow\",\"Resource\":\"*\"}]}"
+        },
+        "after_unknown": {
+          "id": true,
+          "name_prefix": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_policy.bucket_lister",
+      "mode": "managed",
+      "type": "aws_iam_policy",
+      "name": "bucket_lister",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": null,
+          "name": "example-bucket-lister",
+          "path": "/",
+          "policy": "{\"Statement\":[{\"Action\":\"s3:ListAllMyBuckets\",\"Effect\":\"Allow\",\"Resource\":\"*\"}],\"Version\":\"2012-10-17\"}",
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "attachment_count": true,
+          "id": true,
+          "name_prefix": true,
+          "policy_id": true,
+          "tags_all": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_policy.bucket_manager",
+      "mode": "managed",
+      "type": "aws_iam_policy",
+      "name": "bucket_manager",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": null,
+          "name": "example-bucket-manager",
+          "path": "/",
+          "policy": "{\"Statement\":[{\"Action\":\"s3:*\",\"Effect\":\"Allow\",\"Resource\":[\"arn:aws:s3:::example-bucket\",\"arn:aws:s3:::example-bucket/*\"]}],\"Version\":\"2012-10-17\"}",
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "attachment_count": true,
+          "id": true,
+          "name_prefix": true,
+          "policy_id": true,
+          "tags_all": true
+        }
+      }
+    },
     {
       "address": "aws_iam_policy.least_privilege",
       "mode": "managed",
@@ -10,8 +80,112 @@
         "actions": ["create"],
         "before": null,
         "after": {
+          "description": null,
           "name": "example-least-privilege",
-          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObject\"],\"Resource\":\"arn:aws:s3:::example-bucket/*\"}]}"
+          "path": "/",
+          "policy": "{\"Statement\":[{\"Action\":[\"s3:GetObject\"],\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::example-bucket/*\"}],\"Version\":\"2012-10-17\"}",
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "attachment_count": true,
+          "id": true,
+          "name_prefix": true,
+          "policy_id": true,
+          "tags_all": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_policy.quarantine",
+      "mode": "managed",
+      "type": "aws_iam_policy",
+      "name": "quarantine",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": "Attached to suspended principals; denies every action.",
+          "name": "example-quarantine",
+          "path": "/",
+          "policy": "{\"Statement\":{\"Action\":\"*\",\"Effect\":\"Deny\",\"Resource\":\"*\"},\"Version\":\"2012-10-17\"}",
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "attachment_count": true,
+          "id": true,
+          "name_prefix": true,
+          "policy_id": true,
+          "tags_all": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_role.audit",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "audit",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+          "description": null,
+          "force_detach_policies": false,
+          "max_session_duration": 3600,
+          "name": "example-audit",
+          "path": "/",
+          "permissions_boundary": null,
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "create_date": true,
+          "id": true,
+          "inline_policy": true,
+          "managed_policy_arns": true,
+          "name_prefix": true,
+          "tags_all": true,
+          "unique_id": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_role_policy.log_reader",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "log_reader",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "log-reader",
+          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":[\"logs:GetLogEvents\",\"logs:FilterLogEvents\"],\"Effect\":\"Allow\",\"Resource\":\"arn:aws:logs:us-east-1:111122223333:log-group:/aws/lambda/example:*\"}]}",
+          "role": "example-audit"
+        },
+        "after_unknown": {
+          "id": true,
+          "name_prefix": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_user_policy.self_service",
+      "mode": "managed",
+      "type": "aws_iam_user_policy",
+      "name": "self_service",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "self-service",
+          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":\"iam:ChangePassword\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:iam::111122223333:user/*\"}]}",
+          "user": "example-deploy"
+        },
+        "after_unknown": {
+          "id": true,
+          "name_prefix": true
         }
       }
     }
