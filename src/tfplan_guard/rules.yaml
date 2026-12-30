@@ -154,6 +154,7 @@ rules:
       - aws_iam_role_policy
       - aws_iam_user_policy
       - aws_iam_group_policy
+      - aws_iam_role
     attribute_path: policy
     predicate: iam_wildcard_policy
     remediation: >-
@@ -162,7 +163,7 @@ rules:
 
   - id: TFPG-IAM-002
     name: IamWildcardTrustPolicy
-    title: IAM role trust policy allows a wildcard principal
+    title: IAM role trust policy allows an unrestricted wildcard principal
     severity: critical
     resource_types:
       - aws_iam_role
@@ -170,7 +171,9 @@ rules:
     predicate: iam_wildcard_trust_principal
     remediation: >-
       Restrict assume_role_policy Principal to explicit AWS account ARNs,
-      services, or federated identity providers instead of "*".
+      services, or federated identity providers instead of "*". If Principal "*"
+      is unavoidable, scope it with a Condition such as aws:PrincipalOrgID,
+      aws:PrincipalAccount, or aws:SourceArn.
 
   - id: TFPG-EKS-001
     name: EksPublicEndpointUnrestricted

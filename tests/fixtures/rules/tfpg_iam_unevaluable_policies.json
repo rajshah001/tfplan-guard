@@ -1,0 +1,165 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.13.11",
+  "resource_changes": [
+    {
+      "address": "aws_iam_policy.missing_statement_key",
+      "mode": "managed",
+      "type": "aws_iam_policy",
+      "name": "missing_statement_key",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": null,
+          "name": "example-missing-statement-key",
+          "path": "/",
+          "policy": "{\"Action\":\"*\",\"Effect\":\"Allow\",\"Resource\":\"*\",\"Version\":\"2012-10-17\"}",
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "attachment_count": true,
+          "id": true,
+          "name_prefix": true,
+          "policy_id": true,
+          "tags_all": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_policy.pass_audit_role",
+      "mode": "managed",
+      "type": "aws_iam_policy",
+      "name": "pass_audit_role",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": null,
+          "name": "example-pass-audit-role",
+          "path": "/",
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "attachment_count": true,
+          "id": true,
+          "name_prefix": true,
+          "policy": true,
+          "policy_id": true,
+          "tags_all": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_role.audit",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "audit",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+          "description": null,
+          "force_detach_policies": false,
+          "max_session_duration": 3600,
+          "name": "example-audit",
+          "path": "/",
+          "permissions_boundary": null,
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "create_date": true,
+          "id": true,
+          "inline_policy": true,
+          "managed_policy_arns": true,
+          "name_prefix": true,
+          "tags_all": true,
+          "unique_id": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_role.delegated_trust",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "delegated_trust",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "description": null,
+          "force_detach_policies": false,
+          "max_session_duration": 3600,
+          "name": "example-delegated-trust",
+          "path": "/",
+          "permissions_boundary": null,
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "assume_role_policy": true,
+          "create_date": true,
+          "id": true,
+          "inline_policy": true,
+          "managed_policy_arns": true,
+          "name_prefix": true,
+          "tags_all": true,
+          "unique_id": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_role.missing_statement_key_trust",
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "missing_statement_key_trust",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "assume_role_policy": "{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":\"*\",\"Version\":\"2012-10-17\"}",
+          "description": null,
+          "force_detach_policies": false,
+          "max_session_duration": 3600,
+          "name": "example-missing-statement-key-trust",
+          "path": "/",
+          "permissions_boundary": null,
+          "tags": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "create_date": true,
+          "id": true,
+          "inline_policy": true,
+          "managed_policy_arns": true,
+          "name_prefix": true,
+          "tags_all": true,
+          "unique_id": true
+        }
+      }
+    },
+    {
+      "address": "aws_iam_role_policy.pass_audit_role_inline",
+      "mode": "managed",
+      "type": "aws_iam_role_policy",
+      "name": "pass_audit_role_inline",
+      "change": {
+        "actions": ["create"],
+        "before": null,
+        "after": {
+          "name": "pass-audit-role",
+          "role": "example-audit"
+        },
+        "after_unknown": {
+          "id": true,
+          "name_prefix": true,
+          "policy": true
+        }
+      }
+    }
+  ]
+}

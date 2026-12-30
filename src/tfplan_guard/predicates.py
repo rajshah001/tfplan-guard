@@ -56,7 +56,7 @@ def _parse_policy_doc(raw: Any) -> dict[str, Any] | None:
     if isinstance(raw, str) and raw.strip():
         try:
             parsed = json.loads(raw)
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, RecursionError):
             return None
         return parsed if isinstance(parsed, dict) else None
     return None
@@ -538,14 +538,16 @@ def efs_encrypted(
 
 
 def iam_wildcard_policy(
-    _resource_type: str,
+    resource_type: str,
     values: dict[str, Any],
     _resource_address: str,
     _plan: PlanContext,
     _phase: str,
     _params: dict[str, Any],
 ) -> PredicateViolation | None:
-    doc = _parse_policy_doc(values.get("policy"))
+    # aws_iam_role carries its trust policy in assume_role_policy.
+    attribute = "assume_role_policy" if resource_type == "aws_iam_role" else "policy"
+    doc = _parse_policy_doc(values.get(attribute))
     if doc is None:
         return None
     for stmt in _policy_statements(doc):
@@ -557,7 +559,7 @@ def iam_wildcard_policy(
         has_wild_resource = any(r == "*" for r in resources)
         if has_wild_action and has_wild_resource:
             return PredicateViolation(
-                attribute_path="policy",
+                attribute_path=attribute,
                 message="IAM policy statement allows Action '*' on Resource '*'.",
             )
     return None
@@ -577,10 +579,13 @@ def iam_wildcard_trust_principal(
     for stmt in _policy_statements(doc):
         if str(stmt.get("Effect", "")).lower() != "allow":
             continue
-        if _has_wildcard_principal(stmt.get("Principal")):
+        if _has_wildcard_principal(stmt.get("Principal")) and not _has_scoping_condition(stmt):
             return PredicateViolation(
                 attribute_path="assume_role_policy",
-                message="IAM role trust policy allows a wildcard Principal '*'.",
+                message=(
+                    "IAM role trust policy allows a wildcard Principal '*' with no "
+                    "restricting Condition."
+                ),
             )
     return None
 
