@@ -75,8 +75,8 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-CACHE-001` | `high` | `aws_elasticache_replication_group` | `at_rest_encryption_enabled` | ElastiCache replication group must enable encryption at rest |
 | `TFPG-DDB-001` | `medium` | `aws_dynamodb_table` | `server_side_encryption.enabled` | DynamoDB table must enable `server_side_encryption` |
 | `TFPG-EFS-001` | `high` | `aws_efs_file_system`, `aws_efs_mount_target` | `encrypted` / `file_system_id` | EFS file system (and any mount target referencing it) must enable encryption at rest |
-| `TFPG-IAM-001` | `critical` | `aws_iam_policy`, `aws_iam_role_policy`, `aws_iam_user_policy`, `aws_iam_group_policy` | `policy` | IAM policy must not grant `Effect: "Allow"` with both `Action: "*"` and `Resource: "*"` |
-| `TFPG-IAM-002` | `critical` | `aws_iam_role` | `assume_role_policy` | IAM role trust policy must not allow a wildcard `Principal: "*"` |
+| `TFPG-IAM-001` | `critical` | `aws_iam_policy`, `aws_iam_role_policy`, `aws_iam_user_policy`, `aws_iam_group_policy`, `aws_iam_role` | `policy` / `assume_role_policy` | IAM policy must not grant `Effect: "Allow"` with both `Action: "*"` and `Resource: "*"` |
+| `TFPG-IAM-002` | `critical` | `aws_iam_role` | `assume_role_policy` | IAM role trust policy must not allow an unscoped wildcard `Principal: "*"` without a scoping `Condition` such as `aws:PrincipalOrgID` |
 | `TFPG-EKS-001` | `high` | `aws_eks_cluster` | `vpc_config.public_access_cidrs` | EKS public API endpoint must restrict `public_access_cidrs` (no `0.0.0.0/0` or `::/0`) or disable public access |
 | `TFPG-EKS-002` | `medium` | `aws_eks_cluster` | `enabled_cluster_log_types` | EKS cluster must enable both `audit` and `authenticator` control plane logs |
 | `TFPG-CT-001` | `medium` | `aws_cloudtrail` | `enable_log_file_validation` | CloudTrail trail must enable log file validation (`enable_log_file_validation = true`) |
@@ -145,7 +145,7 @@ PASS: No policy violations found (18 resource(s) evaluated).
 
 ### SARIF 2.1.0
 
-Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_iam_001_violating.json --format sarif` (abbreviated to the triggered rule):
+Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_iam_001_violating.json --format sarif` (`rules` trimmed to the triggered rule and `results` to its first entry; `ruleIndex` is the rule's zero-based position in the full catalog):
 
 ```json
 {
@@ -166,7 +166,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
                 "text": "IAM policy grants wildcard Action '*' on Resource '*'"
               },
               "fullDescription": {
-                "text": "IAM policy grants wildcard Action '*' on Resource '*'. Applies to aws_iam_policy, aws_iam_role_policy, aws_iam_user_policy, aws_iam_group_policy (attribute: policy)."
+                "text": "IAM policy grants wildcard Action '*' on Resource '*'. Applies to aws_iam_policy, aws_iam_role_policy, aws_iam_user_policy, aws_iam_group_policy, aws_iam_role (attribute: policy)."
               },
               "help": {
                 "text": "Remediation: Replace Effect = \"Allow\" statements combining Action = \"*\" and Resource = \"*\" with least-privilege actions and explicit resource ARNs.",
@@ -176,14 +176,20 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
                 "level": "error"
               },
               "properties": {
-                "tags": ["security", "terraform", "opentofu", "aws"],
+                "tags": [
+                  "security",
+                  "terraform",
+                  "opentofu",
+                  "aws"
+                ],
                 "precision": "high",
                 "security-severity": "9.0",
                 "resource_types": [
                   "aws_iam_policy",
                   "aws_iam_role_policy",
                   "aws_iam_user_policy",
-                  "aws_iam_group_policy"
+                  "aws_iam_group_policy",
+                  "aws_iam_role"
                 ],
                 "attribute_path": "policy"
               }
@@ -196,7 +202,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
           "ruleId": "TFPG-IAM-001",
           "level": "error",
           "message": {
-            "text": "aws_iam_policy.wildcard_admin (policy): IAM policy statement allows Action '*' on Resource '*'. Remediation: Replace Effect = \"Allow\" statements combining Action = \"*\" and Resource = \"*\" with least-privilege actions and explicit resource ARNs."
+            "text": "aws_iam_group_policy.admin_group (policy): IAM policy statement allows Action '*' on Resource '*'. Remediation: Replace Effect = \"Allow\" statements combining Action = \"*\" and Resource = \"*\" with least-privilege actions and explicit resource ARNs."
           },
           "locations": [
             {
@@ -207,23 +213,25 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
               },
               "logicalLocations": [
                 {
-                  "name": "aws_iam_policy.wildcard_admin",
-                  "fullyQualifiedName": "aws_iam_policy.wildcard_admin.policy",
+                  "name": "aws_iam_group_policy.admin_group",
+                  "fullyQualifiedName": "aws_iam_group_policy.admin_group.policy",
                   "kind": "resource"
                 }
               ]
             }
           ],
           "partialFingerprints": {
-            "primaryLocationLineHash": "108a856ee76265a181097f0eea0789ce"
+            "primaryLocationLineHash": "12ab2325e171c57a2807c80b725dffa6"
           },
           "properties": {
             "severity": "critical",
-            "resource_address": "aws_iam_policy.wildcard_admin",
-            "resource_type": "aws_iam_policy",
+            "resource_address": "aws_iam_group_policy.admin_group",
+            "resource_type": "aws_iam_group_policy",
             "attribute_path": "policy",
             "remediation": "Replace Effect = \"Allow\" statements combining Action = \"*\" and Resource = \"*\" with least-privilege actions and explicit resource ARNs.",
-            "actions": ["create"],
+            "actions": [
+              "create"
+            ],
             "change_status": "created"
           },
           "ruleIndex": 11
