@@ -10,6 +10,15 @@ from typing import Any
 from tfplan_guard.models import PlanParseError
 
 _INDEX_SUFFIX_RE = re.compile(r"\[[^\]]+\]$")
+_MODULE_PATH_RE = re.compile(r"^(?:module\.[^.[\]]+(?:\[[^\]]*\])?\.)*")
+# A resource instance key is always trailing; a key followed by '.' is a module instance key.
+_MODULE_KEY_RE = re.compile(r"\[[^\]]*\](?=\.)")
+
+
+def _module_path(address: str) -> str:
+    """Return the module instance path prefix of a resource address ('' in the root module)."""
+    match = _MODULE_PATH_RE.match(address)
+    return match.group(0) if match else ""
 
 
 @dataclass(frozen=True)
@@ -64,6 +73,13 @@ class PlanContext:
 
     def _ref_matches_target(self, source_addr: str, attr_name: str, target_addr: str) -> bool:
         """Check whether config expression references link source_addr.attr to target_addr."""
+        # A config expression can only reference resources in its own module instance, and
+        # configuration addresses omit module instance keys: module.x["a"].r -> module.x.r
+        if _module_path(source_addr) != _module_path(target_addr):
+            return False
+        source_addr = _MODULE_KEY_RE.sub("", source_addr)
+        target_addr = _MODULE_KEY_RE.sub("", target_addr)
+
         source_match = _INDEX_SUFFIX_RE.search(source_addr)
         target_match = _INDEX_SUFFIX_RE.search(target_addr)
         source_idx = source_match.group(0) if source_match else None
