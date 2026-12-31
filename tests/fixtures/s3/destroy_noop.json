@@ -1,0 +1,348 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.13.11",
+  "resource_changes": [
+    {
+      "address": "aws_s3_bucket_acl.untouched",
+      "mode": "managed",
+      "type": "aws_s3_bucket_acl",
+      "name": "untouched",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "bucket": "example-untouched",
+          "id": "example-untouched",
+          "acl": "public-read"
+        },
+        "after": {
+          "bucket": "example-untouched",
+          "id": "example-untouched",
+          "acl": "public-read"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket.retired",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "retired",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "bucket": "example-retired",
+          "id": "example-retired"
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": false
+      },
+      "action_reason": "delete_because_no_resource_config"
+    },
+    {
+      "address": "aws_s3_bucket.untouched",
+      "mode": "managed",
+      "type": "aws_s3_bucket",
+      "name": "untouched",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "bucket": "example-untouched",
+          "id": "example-untouched"
+        },
+        "after": {
+          "bucket": "example-untouched",
+          "id": "example-untouched"
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.retired",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "retired",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "bucket": "example-retired",
+          "id": "example-retired",
+          "block_public_acls": false,
+          "block_public_policy": false,
+          "ignore_public_acls": false,
+          "restrict_public_buckets": false
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": false
+      },
+      "action_reason": "delete_because_no_resource_config"
+    },
+    {
+      "address": "aws_s3_bucket_public_access_block.untouched",
+      "mode": "managed",
+      "type": "aws_s3_bucket_public_access_block",
+      "name": "untouched",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "no-op"
+        ],
+        "before": {
+          "bucket": "example-untouched",
+          "id": "example-untouched",
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": false
+        },
+        "after": {
+          "bucket": "example-untouched",
+          "id": "example-untouched",
+          "block_public_acls": true,
+          "block_public_policy": true,
+          "ignore_public_acls": true,
+          "restrict_public_buckets": false
+        },
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": {}
+      }
+    }
+  ],
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_s3_bucket_acl.untouched",
+          "mode": "managed",
+          "type": "aws_s3_bucket_acl",
+          "name": "untouched",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "bucket": "example-untouched",
+            "id": "example-untouched",
+            "acl": "public-read"
+          },
+          "sensitive_values": {}
+        },
+        {
+          "address": "aws_s3_bucket.untouched",
+          "mode": "managed",
+          "type": "aws_s3_bucket",
+          "name": "untouched",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "bucket": "example-untouched",
+            "id": "example-untouched"
+          },
+          "sensitive_values": {}
+        },
+        {
+          "address": "aws_s3_bucket_public_access_block.untouched",
+          "mode": "managed",
+          "type": "aws_s3_bucket_public_access_block",
+          "name": "untouched",
+          "provider_name": "registry.terraform.io/hashicorp/aws",
+          "schema_version": 0,
+          "values": {
+            "bucket": "example-untouched",
+            "id": "example-untouched",
+            "block_public_acls": true,
+            "block_public_policy": true,
+            "ignore_public_acls": true,
+            "restrict_public_buckets": false
+          },
+          "sensitive_values": {}
+        }
+      ]
+    }
+  },
+  "prior_state": {
+    "format_version": "1.0",
+    "terraform_version": "1.13.11",
+    "values": {
+      "root_module": {
+        "resources": [
+          {
+            "address": "aws_s3_bucket_acl.untouched",
+            "mode": "managed",
+            "type": "aws_s3_bucket_acl",
+            "name": "untouched",
+            "provider_name": "registry.terraform.io/hashicorp/aws",
+            "schema_version": 0,
+            "values": {
+              "bucket": "example-untouched",
+              "id": "example-untouched",
+              "acl": "public-read"
+            },
+            "sensitive_values": {},
+            "depends_on": [
+              "aws_s3_bucket.untouched"
+            ]
+          },
+          {
+            "address": "aws_s3_bucket.retired",
+            "mode": "managed",
+            "type": "aws_s3_bucket",
+            "name": "retired",
+            "provider_name": "registry.terraform.io/hashicorp/aws",
+            "schema_version": 0,
+            "values": {
+              "bucket": "example-retired",
+              "id": "example-retired"
+            },
+            "sensitive_values": {}
+          },
+          {
+            "address": "aws_s3_bucket.untouched",
+            "mode": "managed",
+            "type": "aws_s3_bucket",
+            "name": "untouched",
+            "provider_name": "registry.terraform.io/hashicorp/aws",
+            "schema_version": 0,
+            "values": {
+              "bucket": "example-untouched",
+              "id": "example-untouched"
+            },
+            "sensitive_values": {}
+          },
+          {
+            "address": "aws_s3_bucket_public_access_block.retired",
+            "mode": "managed",
+            "type": "aws_s3_bucket_public_access_block",
+            "name": "retired",
+            "provider_name": "registry.terraform.io/hashicorp/aws",
+            "schema_version": 0,
+            "values": {
+              "bucket": "example-retired",
+              "id": "example-retired",
+              "block_public_acls": false,
+              "block_public_policy": false,
+              "ignore_public_acls": false,
+              "restrict_public_buckets": false
+            },
+            "sensitive_values": {},
+            "depends_on": [
+              "aws_s3_bucket.retired"
+            ]
+          },
+          {
+            "address": "aws_s3_bucket_public_access_block.untouched",
+            "mode": "managed",
+            "type": "aws_s3_bucket_public_access_block",
+            "name": "untouched",
+            "provider_name": "registry.terraform.io/hashicorp/aws",
+            "schema_version": 0,
+            "values": {
+              "bucket": "example-untouched",
+              "id": "example-untouched",
+              "block_public_acls": true,
+              "block_public_policy": true,
+              "ignore_public_acls": true,
+              "restrict_public_buckets": false
+            },
+            "sensitive_values": {},
+            "depends_on": [
+              "aws_s3_bucket.untouched"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "configuration": {
+    "provider_config": {
+      "aws": {
+        "name": "aws",
+        "full_name": "registry.terraform.io/hashicorp/aws"
+      }
+    },
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_s3_bucket_acl.untouched",
+          "mode": "managed",
+          "type": "aws_s3_bucket_acl",
+          "name": "untouched",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {
+              "references": [
+                "aws_s3_bucket.untouched.id",
+                "aws_s3_bucket.untouched"
+              ]
+            },
+            "acl": {
+              "constant_value": "public-read"
+            }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_s3_bucket.untouched",
+          "mode": "managed",
+          "type": "aws_s3_bucket",
+          "name": "untouched",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {
+              "constant_value": "example-untouched"
+            }
+          },
+          "schema_version": 0
+        },
+        {
+          "address": "aws_s3_bucket_public_access_block.untouched",
+          "mode": "managed",
+          "type": "aws_s3_bucket_public_access_block",
+          "name": "untouched",
+          "provider_config_key": "aws",
+          "expressions": {
+            "bucket": {
+              "references": [
+                "aws_s3_bucket.untouched.id",
+                "aws_s3_bucket.untouched"
+              ]
+            },
+            "block_public_acls": {
+              "constant_value": true
+            },
+            "block_public_policy": {
+              "constant_value": true
+            },
+            "ignore_public_acls": {
+              "constant_value": true
+            },
+            "restrict_public_buckets": {
+              "constant_value": false
+            }
+          },
+          "schema_version": 0
+        }
+      ]
+    }
+  },
+  "timestamp": "2026-12-31T10:50:24Z",
+  "errored": false
+}
