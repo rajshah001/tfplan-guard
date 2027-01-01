@@ -13,6 +13,7 @@ from tfplan_guard.models import ConfigError, IgnoreValidationError
 from tfplan_guard.plan import parse_plan_dict
 
 FIXED_TODAY = date(2026, 12, 12)
+KMS_KEY_ARN = "arn:aws:kms:us-east-1:111122223333:key/01234567-89ab-cdef-0123-456789abcdef"
 
 
 def _single_cloudtrail_plan():
@@ -28,7 +29,7 @@ def _single_cloudtrail_plan():
                     "change": {
                         "actions": ["create"],
                         "before": None,
-                        "after": {"enable_log_file_validation": False},
+                        "after": {"kms_key_id": KMS_KEY_ARN, "enable_log_file_validation": False},
                     },
                 }
             ],

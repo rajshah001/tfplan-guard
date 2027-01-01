@@ -1,0 +1,104 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.13.11",
+  "resource_changes": [
+    {
+      "address": "aws_cloudtrail.kms_same_plan",
+      "mode": "managed",
+      "type": "aws_cloudtrail",
+      "name": "kms_same_plan",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "advanced_event_selector": [],
+          "cloud_watch_logs_group_arn": null,
+          "cloud_watch_logs_role_arn": null,
+          "enable_log_file_validation": true,
+          "enable_logging": true,
+          "event_selector": [],
+          "include_global_service_events": true,
+          "insight_selector": [],
+          "is_multi_region_trail": true,
+          "is_organization_trail": false,
+          "name": "example-trail-kms-same-plan",
+          "region": "us-east-1",
+          "s3_bucket_name": "example-audit-logs",
+          "s3_key_prefix": null,
+          "sns_topic_name": null,
+          "tags": null
+        },
+        "after_unknown": {
+          "advanced_event_selector": [],
+          "arn": true,
+          "event_selector": [],
+          "home_region": true,
+          "id": true,
+          "insight_selector": [],
+          "kms_key_id": true,
+          "recursive_logging": true,
+          "sns_topic_arn": true,
+          "tags_all": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "advanced_event_selector": [],
+          "event_selector": [],
+          "insight_selector": [],
+          "tags_all": {}
+        },
+        "after_identity": {
+          "arn": null
+        }
+      }
+    },
+    {
+      "address": "aws_kms_key.trail",
+      "mode": "managed",
+      "type": "aws_kms_key",
+      "name": "trail",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "bypass_policy_lockout_safety_check": false,
+          "custom_key_store_id": null,
+          "customer_master_key_spec": "SYMMETRIC_DEFAULT",
+          "deletion_window_in_days": 7,
+          "description": "Example KMS key for CloudTrail log file encryption",
+          "enable_key_rotation": true,
+          "is_enabled": true,
+          "key_usage": "ENCRYPT_DECRYPT",
+          "region": "us-east-1",
+          "tags": null,
+          "timeouts": null,
+          "xks_key_id": null
+        },
+        "after_unknown": {
+          "arn": true,
+          "id": true,
+          "key_id": true,
+          "multi_region": true,
+          "policy": true,
+          "rotation_period_in_days": true,
+          "tags_all": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "tags_all": {}
+        },
+        "after_identity": {
+          "account_id": null,
+          "id": null,
+          "region": null
+        }
+      }
+    }
+  ]
+}

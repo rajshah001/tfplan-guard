@@ -39,6 +39,7 @@ _SCOPING_CONDITION_KEYS = frozenset(
         "aws:sourcevpce",
     }
 )
+_INSTANCE_EBS_BLOCK_ATTRS = ("root_block_device", "ebs_block_device")
 
 
 def _as_block_list(value: Any) -> list[dict[str, Any]]:
@@ -437,6 +438,55 @@ def ebs_encrypted(
     )
 
 
+def ebs_block_device_encryption(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    params: dict[str, Any],
+) -> PredicateViolation | None:
+    # Plan JSON omits `encrypted` from `after` when it is left to the AMI or the
+    # account-level EBS default, so an undeclared value reads as None.
+    flag_omitted = params.get("flag_omitted", True) is not False
+    offending: list[str] = []
+    attribute_path = ""
+    for attr in _INSTANCE_EBS_BLOCK_ATTRS:
+        blocks = _as_block_list(values.get(attr))
+        if not blocks:
+            if attr == "root_block_device" and flag_omitted:
+                if _as_block_list(values.get("launch_template")):
+                    offending.append(
+                        "root_block_device is omitted and the instance uses a launch_template, "
+                        "so volume encryption is defined by the template and cannot be "
+                        "verified in this plan"
+                    )
+                else:
+                    offending.append("root_block_device is omitted")
+                attribute_path = "root_block_device.encrypted"
+            continue
+        for idx, block in enumerate(blocks):
+            # root_block_device is limited to one block, so it is addressed without an index.
+            path = (
+                f"{attr}.encrypted" if attr == "root_block_device" else f"{attr}[{idx}].encrypted"
+            )
+            encrypted = block.get("encrypted")
+            if encrypted is True or (encrypted is not False and not flag_omitted):
+                continue
+            offending.append(f"{path} is {encrypted!r} (expected true)")
+            attribute_path = attribute_path or path
+    if not offending:
+        return None
+    return PredicateViolation(
+        attribute_path=attribute_path,
+        message=(
+            "EC2 instance EBS volumes are unencrypted or encryption is undeclared: "
+            + "; ".join(offending)
+            + "."
+        ),
+    )
+
+
 def rds_encrypted(
     resource_type: str,
     values: dict[str, Any],
@@ -636,7 +686,7 @@ def eks_control_plane_logs(
     _params: dict[str, Any],
 ) -> PredicateViolation | None:
     enabled = {item.lower() for item in _as_str_list(values.get("enabled_cluster_log_types"))}
-    required = ("audit", "authenticator")
+    required = ("api", "audit", "authenticator")
     missing = [log_type for log_type in required if log_type not in enabled]
     if not missing:
         return None
@@ -667,6 +717,30 @@ def cloudtrail_log_validation(
     )
 
 
+def cloudtrail_kms_encryption(
+    _resource_type: str,
+    values: dict[str, Any],
+    resource_address: str,
+    plan: PlanContext,
+    phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    kms_key_id = values.get("kms_key_id")
+    if isinstance(kms_key_id, str) and kms_key_id:
+        return None
+    # Plan JSON leaves a value out of change.after and marks it in after_unknown when it is
+    # still unknown, e.g. kms_key_id = aws_kms_key.trail.arn for a key created in this plan.
+    if phase == "after" and plan.is_unknown_after(resource_address, "kms_key_id"):
+        return None
+    return PredicateViolation(
+        attribute_path="kms_key_id",
+        message=(
+            "CloudTrail kms_key_id is "
+            f"{kms_key_id!r} (expected a customer-managed KMS key ARN, ID, or alias)."
+        ),
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -675,6 +749,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "security_group_public_ingress": security_group_public_ingress,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
+    "ebs_block_device_encryption": ebs_block_device_encryption,
     "rds_encrypted": rds_encrypted,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,
@@ -684,4 +759,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "cloudtrail_kms_encryption": cloudtrail_kms_encryption,
 }

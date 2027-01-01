@@ -95,6 +95,22 @@ rules:
       Set encrypted = true (and optionally specify a customer-managed kms_key_id)
       on the aws_ebs_volume resource.
 
+  - id: TFPG-EBS-003
+    name: EbsInlineVolumeEncrypted
+    title: EC2 instance root or EBS block device encryption is disabled or not declared
+    severity: high
+    resource_types:
+      - aws_instance
+    attribute_path: root_block_device.encrypted
+    predicate: ebs_block_device_encryption
+    params:
+      flag_omitted: true
+    remediation: >-
+      Set encrypted = true in the aws_instance root_block_device and in every
+      ebs_block_device block. Leaving it out inherits the AMI and the account-level
+      EBS default instead of declaring it; set flag_omitted: false to flag only an
+      explicit encrypted = false.
+
   - id: TFPG-RDS-001
     name: RdsStorageEncrypted
     title: RDS instance or Aurora cluster storage is not encrypted
@@ -187,14 +203,14 @@ rules:
 
   - id: TFPG-EKS-002
     name: EksControlPlaneLogs
-    title: EKS cluster missing audit or authenticator control plane logs
+    title: EKS cluster missing api, audit, or authenticator control plane logs
     severity: medium
     resource_types:
       - aws_eks_cluster
     attribute_path: enabled_cluster_log_types
     predicate: eks_control_plane_logs
     remediation: >-
-      Include both "audit" and "authenticator" in enabled_cluster_log_types on
+      Include "api", "audit", and "authenticator" in enabled_cluster_log_types on
       the aws_eks_cluster resource.
 
   - id: TFPG-CT-001
@@ -208,3 +224,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-CT-003
+    name: CloudTrailKmsEncryption
+    title: CloudTrail trail does not encrypt log files with a KMS key
+    severity: medium
+    resource_types:
+      - aws_cloudtrail
+    attribute_path: kms_key_id
+    predicate: cloudtrail_kms_encryption
+    remediation: >-
+      Set kms_key_id to a customer-managed KMS key ARN, ID, or alias on the
+      aws_cloudtrail resource so that reading log files also requires kms:Decrypt.

@@ -134,6 +134,23 @@
               "http_endpoint": "enabled",
               "http_tokens": "required"
             }
+          ],
+          "root_block_device": [
+            {
+              "delete_on_termination": true,
+              "encrypted": true,
+              "volume_size": 50,
+              "volume_type": "gp3"
+            }
+          ],
+          "ebs_block_device": [
+            {
+              "delete_on_termination": true,
+              "device_name": "/dev/sdf",
+              "encrypted": true,
+              "volume_size": 100,
+              "volume_type": "gp3"
+            }
           ]
         },
         "after_unknown": {"id": true}
@@ -314,6 +331,7 @@
         "after": {
           "name": "example-trail",
           "s3_bucket_name": "example-secure-logs",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/01234567-89ab-cdef-0123-456789abcdef",
           "enable_log_file_validation": true
         },
         "after_unknown": {"arn": true}

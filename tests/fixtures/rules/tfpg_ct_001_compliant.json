@@ -12,6 +12,7 @@
         "after": {
           "name": "example-trail",
           "s3_bucket_name": "example-logs",
+          "kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/01234567-89ab-cdef-0123-456789abcdef",
           "enable_log_file_validation": true
         }
       }
