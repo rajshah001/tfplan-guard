@@ -187,14 +187,14 @@ rules:
 
   - id: TFPG-EKS-002
     name: EksControlPlaneLogs
-    title: EKS cluster missing audit or authenticator control plane logs
+    title: EKS cluster missing api, audit, or authenticator control plane logs
     severity: medium
     resource_types:
       - aws_eks_cluster
     attribute_path: enabled_cluster_log_types
     predicate: eks_control_plane_logs
     remediation: >-
-      Include both "audit" and "authenticator" in enabled_cluster_log_types on
+      Include "api", "audit", and "authenticator" in enabled_cluster_log_types on
       the aws_eks_cluster resource.
 
   - id: TFPG-CT-001

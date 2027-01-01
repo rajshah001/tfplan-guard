@@ -11,7 +11,7 @@
         "before": null,
         "after": {
           "name": "example-open-api",
-          "enabled_cluster_log_types": ["audit", "authenticator"],
+          "enabled_cluster_log_types": ["api", "audit", "authenticator"],
           "vpc_config": [
             {
               "endpoint_public_access": true,

@@ -636,7 +636,7 @@ def eks_control_plane_logs(
     _params: dict[str, Any],
 ) -> PredicateViolation | None:
     enabled = {item.lower() for item in _as_str_list(values.get("enabled_cluster_log_types"))}
-    required = ("audit", "authenticator")
+    required = ("api", "audit", "authenticator")
     missing = [log_type for log_type in required if log_type not in enabled]
     if not missing:
         return None

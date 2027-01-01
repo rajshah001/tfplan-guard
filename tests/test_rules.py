@@ -409,3 +409,41 @@ def test_eks_missing_vpc_config_and_partial_logs() -> None:
     )
     report = _evaluate(plan_dict)
     assert {f.rule_id for f in report.findings} == {"TFPG-EKS-001", "TFPG-EKS-002"}
+
+
+@pytest.mark.parametrize(
+    ("log_types", "missing"),
+    [
+        (["api", "audit", "authenticator"], []),
+        (["api", "audit", "authenticator", "scheduler"], []),
+        (["audit", "authenticator"], ["api"]),
+        (["api", "authenticator"], ["audit"]),
+        (["api", "audit"], ["authenticator"]),
+        # An omitted enabled_cluster_log_types is rendered as a known null by plan JSON.
+        (None, ["api", "audit", "authenticator"]),
+    ],
+)
+def test_eks_control_plane_logs_require_api_audit_and_authenticator(
+    log_types: list[str] | None, missing: list[str]
+) -> None:
+    report = _evaluate(
+        _make_plan(
+            [
+                _create_change(
+                    "aws_eks_cluster.logs",
+                    "aws_eks_cluster",
+                    {
+                        "vpc_config": [{"endpoint_public_access": False}],
+                        "enabled_cluster_log_types": log_types,
+                    },
+                )
+            ]
+        )
+    )
+    if not missing:
+        assert report.findings == []
+        return
+    assert [(f.rule_id, f.attribute_path) for f in report.findings] == [
+        ("TFPG-EKS-002", "enabled_cluster_log_types")
+    ]
+    assert report.findings[0].message.endswith(f"log type(s): {', '.join(missing)}.")
