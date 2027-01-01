@@ -11,12 +11,16 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from tfplan_guard._yaml import safe_load
 from tfplan_guard.cli import main
+from tfplan_guard.config import load_bundled_rules
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 FIXED_TODAY = date(2026, 12, 12)
+RULE_SEVERITIES = {rule.id: rule.severity for rule in load_bundled_rules()}
 
 
 class _FakeTtyStdin(io.StringIO):
@@ -54,6 +58,32 @@ def test_cli_exit_codes_compliant_and_violating() -> None:
     sarif = json.loads(out_bad.getvalue())
     assert sarif["version"] == "2.1.0"
     assert len(sarif["runs"][0]["results"]) == 19
+
+
+@pytest.mark.parametrize("rule_id", sorted(RULE_SEVERITIES))
+def test_cli_exit_codes_for_every_rule_fixture(rule_id: str) -> None:
+    slug = rule_id.lower().replace("-", "_")
+    violating = FIXTURES_DIR / "rules" / f"{slug}_violating.json"
+    compliant = FIXTURES_DIR / "rules" / f"{slug}_compliant.json"
+    assert violating.exists() and compliant.exists()
+
+    # High and critical findings fail a --fail-on high gate; lower ones pass it.
+    out = io.StringIO()
+    rc_high = main([str(violating), "--fail-on", "high"], stdout=out, stderr=io.StringIO())
+    assert rc_high == (1 if RULE_SEVERITIES[rule_id] in ("high", "critical") else 0)
+
+    out = io.StringIO()
+    err = io.StringIO()
+    rc_default = main([str(violating), "--format", "json"], stdout=out, stderr=err)
+    assert rc_default == 1
+    assert err.getvalue() == ""
+    results = json.loads(out.getvalue())["results"]
+    assert results and {result["rule_id"] for result in results} == {rule_id}
+
+    out = io.StringIO()
+    rc_clean = main([str(compliant), "--fail-on", "low"], stdout=out, stderr=io.StringIO())
+    assert rc_clean == 0
+    assert out.getvalue().startswith("PASS: No policy violations found")
 
 
 def test_cli_fail_on_threshold_allows_lower_severity_to_pass() -> None:
