@@ -39,6 +39,7 @@ _SCOPING_CONDITION_KEYS = frozenset(
         "aws:sourcevpce",
     }
 )
+_INSTANCE_EBS_BLOCK_ATTRS = ("root_block_device", "ebs_block_device")
 
 
 def _as_block_list(value: Any) -> list[dict[str, Any]]:
@@ -437,6 +438,55 @@ def ebs_encrypted(
     )
 
 
+def ebs_block_device_encryption(
+    _resource_type: str,
+    values: dict[str, Any],
+    _resource_address: str,
+    _plan: PlanContext,
+    _phase: str,
+    params: dict[str, Any],
+) -> PredicateViolation | None:
+    # Plan JSON omits `encrypted` from `after` when it is left to the AMI or the
+    # account-level EBS default, so an undeclared value reads as None.
+    flag_omitted = params.get("flag_omitted", True) is not False
+    offending: list[str] = []
+    attribute_path = ""
+    for attr in _INSTANCE_EBS_BLOCK_ATTRS:
+        blocks = _as_block_list(values.get(attr))
+        if not blocks:
+            if attr == "root_block_device" and flag_omitted:
+                if _as_block_list(values.get("launch_template")):
+                    offending.append(
+                        "root_block_device is omitted and the instance uses a launch_template, "
+                        "so volume encryption is defined by the template and cannot be "
+                        "verified in this plan"
+                    )
+                else:
+                    offending.append("root_block_device is omitted")
+                attribute_path = "root_block_device.encrypted"
+            continue
+        for idx, block in enumerate(blocks):
+            # root_block_device is limited to one block, so it is addressed without an index.
+            path = (
+                f"{attr}.encrypted" if attr == "root_block_device" else f"{attr}[{idx}].encrypted"
+            )
+            encrypted = block.get("encrypted")
+            if encrypted is True or (encrypted is not False and not flag_omitted):
+                continue
+            offending.append(f"{path} is {encrypted!r} (expected true)")
+            attribute_path = attribute_path or path
+    if not offending:
+        return None
+    return PredicateViolation(
+        attribute_path=attribute_path,
+        message=(
+            "EC2 instance EBS volumes are unencrypted or encryption is undeclared: "
+            + "; ".join(offending)
+            + "."
+        ),
+    )
+
+
 def rds_encrypted(
     resource_type: str,
     values: dict[str, Any],
@@ -675,6 +725,7 @@ PREDICATES: dict[str, PredicateFn] = {
     "security_group_public_ingress": security_group_public_ingress,
     "ec2_imdsv2": ec2_imdsv2,
     "ebs_encrypted": ebs_encrypted,
+    "ebs_block_device_encryption": ebs_block_device_encryption,
     "rds_encrypted": rds_encrypted,
     "elasticache_encrypted": elasticache_encrypted,
     "dynamodb_encrypted": dynamodb_encrypted,

@@ -154,6 +154,68 @@ def test_update_that_leaves_resource_non_compliant_fires_as_persisting() -> None
     assert finding.change_status == "persisting"
 
 
+def test_instance_block_device_findings_compare_before_and_after_state() -> None:
+    imdsv2 = {"metadata_options": [{"http_tokens": "required"}]}
+    # State reports the real encryption of an existing instance's root volume.
+    legacy_root = {
+        "root_block_device": [
+            {"device_name": "/dev/xvda", "encrypted": False, "volume_id": "vol-0123456789abcdef0"}
+        ]
+    }
+    report = _eval(
+        [
+            {
+                "address": "aws_instance.removed",
+                "mode": "managed",
+                "type": "aws_instance",
+                "name": "removed",
+                "change": {
+                    "actions": ["delete"],
+                    "before": {**imdsv2, **legacy_root},
+                    "after": None,
+                },
+            },
+            {
+                "address": "aws_instance.replaced_encrypted",
+                "mode": "managed",
+                "type": "aws_instance",
+                "name": "replaced_encrypted",
+                "change": {
+                    "actions": ["delete", "create"],
+                    "before": {**imdsv2, **legacy_root},
+                    "after": {**imdsv2, "root_block_device": [{"encrypted": True}]},
+                },
+            },
+            {
+                "address": "aws_instance.regressed",
+                "mode": "managed",
+                "type": "aws_instance",
+                "name": "regressed",
+                "change": {
+                    "actions": ["create", "delete"],
+                    "before": {**imdsv2, "root_block_device": [{"encrypted": True}]},
+                    "after": {**imdsv2, "root_block_device": [{"encrypted": False}]},
+                },
+            },
+            {
+                "address": "aws_instance.legacy_resized",
+                "mode": "managed",
+                "type": "aws_instance",
+                "name": "legacy_resized",
+                "change": {
+                    "actions": ["update"],
+                    "before": {**imdsv2, **legacy_root, "instance_type": "t3.micro"},
+                    "after": {**imdsv2, **legacy_root, "instance_type": "t3.small"},
+                },
+            },
+        ]
+    )
+    assert [(f.rule_id, f.resource_address, f.change_status) for f in report.findings] == [
+        ("TFPG-EBS-003", "aws_instance.legacy_resized", "persisting"),
+        ("TFPG-EBS-003", "aws_instance.regressed", "regression"),
+    ]
+
+
 def test_replace_actions_evaluate_before_vs_after() -> None:
     report = _eval(
         [

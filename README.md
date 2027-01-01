@@ -71,6 +71,7 @@ Rules are defined declaratively in [`src/tfplan_guard/rules.yaml`](src/tfplan_gu
 | `TFPG-NET-001` | `high` | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | `ingress.cidr_blocks` | Security group ingress must not expose `0.0.0.0/0` or `::/0` outside `allowed_ports` (default `[80, 443]`) |
 | `TFPG-EC2-001` | `high` | `aws_instance` | `metadata_options.http_tokens` | EC2 instance must enforce IMDSv2 (`http_tokens = "required"`) or disable IMDS |
 | `TFPG-EBS-001` | `high` | `aws_ebs_volume` | `encrypted` | EBS volume must enable encryption at rest (`encrypted = true`) |
+| `TFPG-EBS-003` | `high` | `aws_instance` | `root_block_device.encrypted` | EC2 instance root and EBS block devices must declare encryption at rest (`encrypted = true`); an omitted block or attribute is flagged unless `flag_omitted: false` |
 | `TFPG-RDS-001` | `high` | `aws_db_instance`, `aws_rds_cluster` | `storage_encrypted` | RDS instance or Aurora cluster must enable storage encryption (`storage_encrypted = true`) |
 | `TFPG-CACHE-001` | `high` | `aws_elasticache_replication_group` | `at_rest_encryption_enabled` | ElastiCache replication group must enable encryption at rest |
 | `TFPG-DDB-001` | `medium` | `aws_dynamodb_table` | `server_side_encryption.enabled` | DynamoDB table must enable `server_side_encryption` |
@@ -87,7 +88,7 @@ Configuration precedence is strictly: **CLI flags > `--config rules.yaml` > bund
 
 ### `--config rules.yaml`
 
-Override severities, disable specific rules, tune `allowed_ports`, set a default `fail_on` threshold, and declare time-bound `ignores`:
+Override severities, disable specific rules, tune `allowed_ports` and `flag_omitted`, set a default `fail_on` threshold, and declare time-bound `ignores`:
 
 ```yaml
 fail_on: high
@@ -100,6 +101,9 @@ rules:
     allowed_ports: [443]
   TFPG-DDB-001:
     enabled: false
+  TFPG-EBS-003:
+    params:
+      flag_omitted: false
 
 ignores:
   - resource: aws_s3_bucket.legacy_static
@@ -108,6 +112,8 @@ ignores:
     expires: "2027-06-01"
     reason: "Migrating static site behind CloudFront OAC"
 ```
+
+`TFPG-EBS-003` flags a root or EBS block device whose `encrypted` attribute is `false` **or left out**, because an undeclared value silently depends on the AMI and the account-level EBS encryption default. Set `params: {flag_omitted: false}` to flag only an explicit `encrypted = false`. An `aws_instance` that uses a `launch_template` cannot declare block devices inline, so it is flagged for the same reason unless the rule is relaxed or the resource is ignored.
 
 ### `--ignore` CLI Flag
 
@@ -226,7 +232,7 @@ Observed output excerpt from `python -m tfplan_guard tests/fixtures/rules/tfpg_i
             "actions": ["create"],
             "change_status": "created"
           },
-          "ruleIndex": 11
+          "ruleIndex": 12
         }
       ]
     }

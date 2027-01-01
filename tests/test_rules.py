@@ -14,6 +14,9 @@ from tfplan_guard.plan import load_plan_text, parse_plan_dict
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 RULE_FIXTURES_DIR = FIXTURES_DIR / "rules"
+# The tfpg_ebs_003_* fixtures hold resource_changes entries copied unedited from a real
+# `tofu show -json` plan (OpenTofu 1.13.11, hashicorp/aws 6.75.0), so unknown values appear
+# only in after_unknown rather than as nulls in change.after.
 
 ALL_RULE_IDS = [r.id for r in load_bundled_rules()]
 
@@ -310,18 +313,134 @@ def test_security_group_custom_allowed_ports_blocks_port_80() -> None:
 
 
 def test_ec2_imds_disabled_is_compliant_and_missing_block_violates() -> None:
+    encrypted_root = {"root_block_device": [{"encrypted": True}]}
     plan_dict = _make_plan(
         [
             _create_change(
                 "aws_instance.disabled_imds",
                 "aws_instance",
-                {"metadata_options": [{"http_endpoint": "disabled"}]},
+                {"metadata_options": [{"http_endpoint": "disabled"}], **encrypted_root},
             ),
-            _create_change("aws_instance.missing_opts", "aws_instance", {}),
+            _create_change("aws_instance.missing_opts", "aws_instance", dict(encrypted_root)),
         ]
     )
     report = _evaluate(plan_dict)
     assert [f.resource_address for f in report.findings] == ["aws_instance.missing_opts"]
+
+
+_IMDSV2 = [{"http_endpoint": "enabled", "http_tokens": "required"}]
+
+
+def _instance(
+    address: str, after: dict[str, Any], after_unknown: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    change = _create_change(address, "aws_instance", {"metadata_options": _IMDSV2, **after})
+    if after_unknown is not None:
+        change["change"]["after_unknown"] = after_unknown
+    return change
+
+
+def test_ebs_instance_block_devices_violate_when_encryption_is_false_or_undeclared() -> None:
+    # Plan JSON leaves an unset `encrypted` out of `after` and marks it in `after_unknown`.
+    report = _evaluate(
+        _make_plan(
+            [
+                _instance(
+                    "aws_instance.explicit_false",
+                    {
+                        "root_block_device": [{"encrypted": False}],
+                        "ebs_block_device": [{"device_name": "/dev/sdf", "encrypted": False}],
+                    },
+                ),
+                _instance(
+                    "aws_instance.encryption_unset",
+                    {"root_block_device": [{"volume_size": 50}]},
+                    {"root_block_device": [{"encrypted": True}]},
+                ),
+                _instance(
+                    "aws_instance.null_encryption", {"root_block_device": [{"encrypted": None}]}
+                ),
+                _instance("aws_instance.no_block_devices", {}, {"root_block_device": True}),
+                _instance(
+                    "aws_instance.launch_template",
+                    {"launch_template": [{"name": "example", "version": "$Default"}]},
+                    {"root_block_device": True},
+                ),
+                _instance(
+                    "aws_instance.mixed",
+                    {
+                        "root_block_device": [{"encrypted": True}],
+                        "ebs_block_device": [
+                            {"device_name": "/dev/sdf", "encrypted": True},
+                            {"device_name": "/dev/sdg", "encrypted": False},
+                            {"device_name": "/dev/sdh"},
+                        ],
+                    },
+                    {"ebs_block_device": [{}, {"encrypted": True}, {"encrypted": True}]},
+                ),
+            ]
+        )
+    )
+    assert [(f.rule_id, f.severity) for f in report.findings] == [("TFPG-EBS-003", "high")] * 6
+    by_addr = {f.resource_address: f for f in report.findings}
+    assert by_addr["aws_instance.explicit_false"].attribute_path == "root_block_device.encrypted"
+    assert (
+        "root_block_device.encrypted is False (expected true); "
+        "ebs_block_device[0].encrypted is False (expected true)"
+    ) in by_addr["aws_instance.explicit_false"].message
+    assert "root_block_device.encrypted is None (expected true)" in (
+        by_addr["aws_instance.encryption_unset"].message
+    )
+    assert "root_block_device.encrypted is None (expected true)" in (
+        by_addr["aws_instance.null_encryption"].message
+    )
+    assert "root_block_device is omitted" in by_addr["aws_instance.no_block_devices"].message
+    assert "launch_template" in by_addr["aws_instance.launch_template"].message
+    # The first offending device is the attribute path; every offending device is named.
+    assert by_addr["aws_instance.mixed"].attribute_path == "ebs_block_device[1].encrypted"
+    assert (
+        "ebs_block_device[1].encrypted is False (expected true); "
+        "ebs_block_device[2].encrypted is None (expected true)"
+    ) in by_addr["aws_instance.mixed"].message
+
+
+def test_ebs_instance_block_devices_pass_when_every_ebs_device_declares_encryption() -> None:
+    report = _evaluate(
+        _make_plan(
+            [
+                # Instance-store (ephemeral) volumes cannot be encrypted and are not evaluated.
+                _instance(
+                    "aws_instance.encrypted",
+                    {
+                        "root_block_device": [{"encrypted": True}],
+                        "ebs_block_device": [{"device_name": "/dev/sdf", "encrypted": True}],
+                        "ephemeral_block_device": [{"device_name": "/dev/nvme1n1"}],
+                    },
+                ),
+                _instance("aws_instance.root_only", {"root_block_device": [{"encrypted": True}]}),
+            ]
+        )
+    )
+    assert report.findings == []
+
+
+def test_ebs_instance_block_devices_flag_omitted_false_only_reports_explicit_opt_out() -> None:
+    plan_dict = _make_plan(
+        [
+            _instance(
+                "aws_instance.explicit_false",
+                {"ebs_block_device": [{"device_name": "/dev/sdf", "encrypted": False}]},
+            ),
+            _instance(
+                "aws_instance.encryption_unset", {"root_block_device": [{"volume_size": 50}]}
+            ),
+            _instance("aws_instance.no_block_devices", {}),
+        ]
+    )
+    report = _evaluate(plan_dict, params_override={"TFPG-EBS-003": {"flag_omitted": False}})
+    assert [(f.resource_address, f.attribute_path) for f in report.findings] == [
+        ("aws_instance.explicit_false", "ebs_block_device[0].encrypted")
+    ]
 
 
 def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
