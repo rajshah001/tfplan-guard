@@ -717,6 +717,30 @@ def cloudtrail_log_validation(
     )
 
 
+def cloudtrail_kms_encryption(
+    _resource_type: str,
+    values: dict[str, Any],
+    resource_address: str,
+    plan: PlanContext,
+    phase: str,
+    _params: dict[str, Any],
+) -> PredicateViolation | None:
+    kms_key_id = values.get("kms_key_id")
+    if isinstance(kms_key_id, str) and kms_key_id:
+        return None
+    # Plan JSON leaves a value out of change.after and marks it in after_unknown when it is
+    # still unknown, e.g. kms_key_id = aws_kms_key.trail.arn for a key created in this plan.
+    if phase == "after" and plan.is_unknown_after(resource_address, "kms_key_id"):
+        return None
+    return PredicateViolation(
+        attribute_path="kms_key_id",
+        message=(
+            "CloudTrail kms_key_id is "
+            f"{kms_key_id!r} (expected a customer-managed KMS key ARN, ID, or alias)."
+        ),
+    )
+
+
 PREDICATES: dict[str, PredicateFn] = {
     "s3_public_access_block": s3_public_access_block,
     "s3_public_acl": s3_public_acl,
@@ -735,4 +759,5 @@ PREDICATES: dict[str, PredicateFn] = {
     "eks_public_endpoint": eks_public_endpoint,
     "eks_control_plane_logs": eks_control_plane_logs,
     "cloudtrail_log_validation": cloudtrail_log_validation,
+    "cloudtrail_kms_encryption": cloudtrail_kms_encryption,
 }

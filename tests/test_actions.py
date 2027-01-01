@@ -8,6 +8,8 @@ from tfplan_guard.config import load_bundled_rules
 from tfplan_guard.engine import evaluate_plan
 from tfplan_guard.plan import parse_plan_dict
 
+_KMS_KEY_ARN = "arn:aws:kms:us-east-1:111122223333:key/01234567-89ab-cdef-0123-456789abcdef"
+
 
 def _eval(changes: list[dict[str, Any]]):
     plan = parse_plan_dict({"format_version": "1.2", "resource_changes": changes})
@@ -78,8 +80,8 @@ def test_update_that_remediates_violation_does_not_fire() -> None:
                 "name": "main",
                 "change": {
                     "actions": ["update"],
-                    "before": {"enable_log_file_validation": False},
-                    "after": {"enable_log_file_validation": True},
+                    "before": {"kms_key_id": _KMS_KEY_ARN, "enable_log_file_validation": False},
+                    "after": {"kms_key_id": _KMS_KEY_ARN, "enable_log_file_validation": True},
                 },
             }
         ]
@@ -119,8 +121,8 @@ def test_update_that_removes_protection_fires_as_regression() -> None:
                 "name": "main",
                 "change": {
                     "actions": ["update"],
-                    "before": {"enable_log_file_validation": True},
-                    "after": {"enable_log_file_validation": False},
+                    "before": {"kms_key_id": _KMS_KEY_ARN, "enable_log_file_validation": True},
+                    "after": {"kms_key_id": _KMS_KEY_ARN, "enable_log_file_validation": False},
                 },
             }
         ]
@@ -130,6 +132,50 @@ def test_update_that_removes_protection_fires_as_regression() -> None:
     assert finding.rule_id == "TFPG-CT-001"
     assert finding.change_status == "regression"
     assert finding.actions == ("update",)
+
+
+def test_cloudtrail_kms_key_updates_and_unknown_key_references() -> None:
+    def trail(address: str, before: dict[str, Any], after: dict[str, Any], **extra: Any):
+        validated = {"enable_log_file_validation": True}
+        return {
+            "address": address,
+            "mode": "managed",
+            "type": "aws_cloudtrail",
+            "name": address.split(".")[-1],
+            "change": {
+                "actions": ["update"],
+                "before": {**validated, **before},
+                "after": {**validated, **after},
+                **extra,
+            },
+        }
+
+    report = _eval(
+        [
+            # Dropping the KMS key from an encrypted trail regresses it.
+            trail(
+                "aws_cloudtrail.key_removed",
+                {"kms_key_id": _KMS_KEY_ARN},
+                {"kms_key_id": None},
+            ),
+            # Pointing the trail at a key created in the same plan remediates it even
+            # though the key ARN is still unknown.
+            trail(
+                "aws_cloudtrail.key_added_same_plan",
+                {"kms_key_id": None},
+                {},
+                after_unknown={"kms_key_id": True},
+            ),
+            trail(
+                "aws_cloudtrail.key_added",
+                {"kms_key_id": None},
+                {"kms_key_id": _KMS_KEY_ARN},
+            ),
+        ]
+    )
+    assert [(f.rule_id, f.resource_address, f.change_status) for f in report.findings] == [
+        ("TFPG-CT-003", "aws_cloudtrail.key_removed", "regression")
+    ]
 
 
 def test_update_that_leaves_resource_non_compliant_fires_as_persisting() -> None:

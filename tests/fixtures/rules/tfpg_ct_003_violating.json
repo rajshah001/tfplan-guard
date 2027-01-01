@@ -1,0 +1,59 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.13.11",
+  "resource_changes": [
+    {
+      "address": "aws_cloudtrail.no_kms",
+      "mode": "managed",
+      "type": "aws_cloudtrail",
+      "name": "no_kms",
+      "provider_name": "registry.opentofu.org/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "advanced_event_selector": [],
+          "cloud_watch_logs_group_arn": null,
+          "cloud_watch_logs_role_arn": null,
+          "enable_log_file_validation": true,
+          "enable_logging": true,
+          "event_selector": [],
+          "include_global_service_events": true,
+          "insight_selector": [],
+          "is_multi_region_trail": true,
+          "is_organization_trail": false,
+          "kms_key_id": null,
+          "name": "example-trail-no-kms",
+          "region": "us-east-1",
+          "s3_bucket_name": "example-audit-logs",
+          "s3_key_prefix": null,
+          "sns_topic_name": null,
+          "tags": null
+        },
+        "after_unknown": {
+          "advanced_event_selector": [],
+          "arn": true,
+          "event_selector": [],
+          "home_region": true,
+          "id": true,
+          "insight_selector": [],
+          "recursive_logging": true,
+          "sns_topic_arn": true,
+          "tags_all": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {
+          "advanced_event_selector": [],
+          "event_selector": [],
+          "insight_selector": [],
+          "tags_all": {}
+        },
+        "after_identity": {
+          "arn": null
+        }
+      }
+    }
+  ]
+}

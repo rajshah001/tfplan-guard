@@ -224,3 +224,15 @@ rules:
     remediation: >-
       Set enable_log_file_validation = true on the aws_cloudtrail resource so
       tampering with delivered audit logs can be detected.
+
+  - id: TFPG-CT-003
+    name: CloudTrailKmsEncryption
+    title: CloudTrail trail does not encrypt log files with a KMS key
+    severity: medium
+    resource_types:
+      - aws_cloudtrail
+    attribute_path: kms_key_id
+    predicate: cloudtrail_kms_encryption
+    remediation: >-
+      Set kms_key_id to a customer-managed KMS key ARN, ID, or alias on the
+      aws_cloudtrail resource so that reading log files also requires kms:Decrypt.

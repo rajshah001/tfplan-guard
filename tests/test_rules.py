@@ -14,9 +14,9 @@ from tfplan_guard.plan import load_plan_text, parse_plan_dict
 
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 RULE_FIXTURES_DIR = FIXTURES_DIR / "rules"
-# The tfpg_ebs_003_* fixtures hold resource_changes entries copied unedited from a real
-# `tofu show -json` plan (OpenTofu 1.13.11, hashicorp/aws 6.75.0), so unknown values appear
-# only in after_unknown rather than as nulls in change.after.
+# The tfpg_ebs_003_* and tfpg_ct_003_* fixtures hold resource_changes entries copied unedited
+# from a real `tofu show -json` plan (OpenTofu 1.13.11, hashicorp/aws 6.75.0), so unknown
+# values appear only in after_unknown rather than as nulls in change.after.
 
 ALL_RULE_IDS = [r.id for r in load_bundled_rules()]
 
@@ -441,6 +441,45 @@ def test_ebs_instance_block_devices_flag_omitted_false_only_reports_explicit_opt
     assert [(f.resource_address, f.attribute_path) for f in report.findings] == [
         ("aws_instance.explicit_false", "ebs_block_device[0].encrypted")
     ]
+
+
+def _trail(address: str, after: dict[str, Any], after_unknown: dict[str, Any] | None = None):
+    change = _create_change(
+        address, "aws_cloudtrail", {"enable_log_file_validation": True, **after}
+    )
+    if after_unknown is not None:
+        change["change"]["after_unknown"] = after_unknown
+    return change
+
+
+def test_cloudtrail_kms_encryption_fails_only_when_the_key_is_known_to_be_missing() -> None:
+    report = _evaluate(
+        _make_plan(
+            [
+                _trail("aws_cloudtrail.kms_omitted", {"kms_key_id": None}),
+                _trail("aws_cloudtrail.kms_empty", {"kms_key_id": ""}),
+                # An attribute missing from change.after counts as unknown only when plan JSON
+                # also marks it in change.after_unknown.
+                _trail("aws_cloudtrail.absent_without_marker", {}),
+                _trail(
+                    "aws_cloudtrail.kms_literal",
+                    {"kms_key_id": "arn:aws:kms:us-east-1:111122223333:key/01234567-89ab-cdef"},
+                ),
+                # kms_key_id = aws_kms_key.trail.arn while the key is created in this plan.
+                _trail("aws_cloudtrail.kms_same_plan", {}, {"kms_key_id": True}),
+            ]
+        )
+    )
+    assert [
+        (f.rule_id, f.resource_address, f.severity, f.attribute_path) for f in report.findings
+    ] == [
+        ("TFPG-CT-003", "aws_cloudtrail.absent_without_marker", "medium", "kms_key_id"),
+        ("TFPG-CT-003", "aws_cloudtrail.kms_empty", "medium", "kms_key_id"),
+        ("TFPG-CT-003", "aws_cloudtrail.kms_omitted", "medium", "kms_key_id"),
+    ]
+    assert report.findings[0].message == (
+        "CloudTrail kms_key_id is None (expected a customer-managed KMS key ARN, ID, or alias)."
+    )
 
 
 def test_efs_mount_target_unknown_filesystem_or_config_ref() -> None:
